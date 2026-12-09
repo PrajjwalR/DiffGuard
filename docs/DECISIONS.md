@@ -861,6 +861,37 @@ else was considered. Superseded decisions stay in the log with their status upda
   reload (no storage). Tests run the whole path against a local fake provider and prove the key
   reaches only the provider, in a header, and never a response, error, log, or another request.
 
+## ADR-058: One-origin public hosting with a strict CSP and in-memory abuse limits (Stage 10.3)
+
+- **Date:** 2026-12-09 · **Status:** Accepted (engineering decision for the owner's public
+  release; the hosting provider is still the owner's choice)
+- **Decision:**
+  - **One service, one origin.** With `WEB_DIST_DIR`, the API serves the built web app
+    (`@fastify/static`, MIT, Fastify's official plugin: path-traversal safe, no dotfiles, no
+    listings). No CORS is needed or enabled. TLS is terminated by the host or a reverse proxy;
+    `TRUST_PROXY=true` makes client IPs and `https` come from `X-Forwarded-*` (only then, so the
+    header cannot be spoofed to dodge limits).
+  - **Headers on every response:** a Content Security Policy built at start-up from the built
+    page (`default-src 'self'`; the theme script allowed by hash; `connect-src` adds only
+    `https://api.github.com`; `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'`),
+    `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP/CORP same-origin, a
+    restrictive `Permissions-Policy`, HSTS over HTTPS, and `Cache-Control: no-store` on every
+    API response (they contain code and results). Hashed assets are cached immutably.
+  - **Strict CSP without exceptions.** Production end-to-end tests found two violations, fixed
+    at the source: Vite inlined a font as a `data:` URI (fonts are no longer inlined), and Zod 4
+    probes `new Function` at start-up (`z.config({ jitless: true })` in every entry point).
+    Scanning, Git (in its worker), highlighting, and GitHub loading run with zero violations.
+  - **Abuse limits without new infrastructure:** fixed one-minute windows per client IP
+    (`RATE_LIMIT_PER_MINUTE`, default 300; AI routes `RATE_LIMIT_AI_PER_MINUTE`, default 20), a
+    cap on AI calls in flight (`MAX_CONCURRENT_AI`, default 8, freed when a client disconnects),
+    `429`/`503` with `Retry-After`, bounded memory, a whole-request timeout (AI budget + 60 s),
+    and the existing body caps. In memory, because one instance is the intended deployment.
+- **Why no accounts:** with Bring Your Own Key (ADR-057) nobody can spend our AI budget; what a
+  stranger can spend is CPU and bandwidth, which these limits bound. Accounts would add stored
+  personal data and a database for no protection the limits do not already give.
+- **Consequences:** More than one instance needs a shared limiter (for example at the proxy or
+  a Redis store) — documented in `docs/DEPLOYMENT.md`. Users behind one NAT share a limit.
+
 ## Phase 4 limits (owner decisions D5, D7, D8, point 2)
 
 Recorded for reference; implemented in later stages. Review limits stay at 20 files and

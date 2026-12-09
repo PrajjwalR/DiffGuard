@@ -52,6 +52,7 @@ export function ProviderSettings({
   const [model, setModel] = useState('');
   const dialog = useRef<HTMLDivElement>(null);
   const keyInput = useRef<HTMLInputElement>(null);
+  const useButton = useRef<HTMLButtonElement>(null);
   const abort = useRef<AbortController | null>(null);
   const titleId = useId();
   const keyId = useId();
@@ -66,6 +67,24 @@ export function ProviderSettings({
       if (previous instanceof HTMLElement) previous.focus();
     };
   }, []);
+
+  // Esc closes the dialog wherever focus is (a button that was disabled while checking drops it).
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+
+  // After a check, move focus to what comes next: "Use this key" on success (the model is
+  // preselected; a focused native <select> would swallow Esc), the key field on failure.
+  useEffect(() => {
+    if (check.kind === 'ok') useButton.current?.focus();
+    if (check.kind === 'error') keyInput.current?.focus();
+  }, [check.kind]);
 
   // A new provider or key needs a new check.
   const resetCheck = () => {
@@ -116,13 +135,8 @@ export function ProviderSettings({
     keyInput.current?.focus();
   };
 
-  // Keep focus inside the dialog; Esc closes it.
+  // Keep focus inside the dialog.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      onClose();
-      return;
-    }
     if (event.key !== 'Tab' || !dialog.current) return;
     const focusable = [
       ...dialog.current.querySelectorAll<HTMLElement>(
@@ -307,7 +321,7 @@ export function ProviderSettings({
                     ))}
                   </select>
                 </div>
-                <Button variant="primary" onClick={useKey} disabled={!model}>
+                <Button ref={useButton} variant="primary" onClick={useKey} disabled={!model}>
                   Use this key
                 </Button>
               </div>

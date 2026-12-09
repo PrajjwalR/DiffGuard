@@ -2,7 +2,10 @@ import type { AiProvider } from '@ai-code-reviewer/review-engine';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { AppConfig } from './config.js';
 import { registerErrorHandling } from './errors.js';
+import { registerAbuseLimits } from './abuse-limits.js';
+import type { AbuseLimits } from './abuse-limits.js';
 import { registerHostCheck } from './host-check.js';
+import { cspForBuild, registerSecurityHeaders, registerWebApp } from './hosting.js';
 import { registerCompareRoutes } from './routes/compare.js';
 import { registerContextRoutes } from './routes/context.js';
 import { registerHealthRoutes } from './routes/health.js';
@@ -27,6 +30,16 @@ export interface AppDependencies {
   allowedHosts?: readonly string[];
   /** Provider and model reported by `GET /api/health` so the UI can show them. */
   aiStatus?: AiStatus;
+  /** Public hosting (ADR-058). Absent in most tests. */
+  hosting?: {
+    /** Serve the built web app from here, with its Content Security Policy. */
+    webDistDir?: string | undefined;
+    /** Behind a TLS-terminating proxy: trust `X-Forwarded-*` for client IP and protocol. */
+    trustProxy?: boolean;
+    limits?: AbuseLimits;
+    /** Whole-request time limit (slow clients included); 0 disables it. */
+    requestTimeoutMs?: number;
+  };
 }
 
 /**
@@ -38,7 +51,10 @@ export function buildApp(
   config: Pick<AppConfig, 'LOG_LEVEL'>,
   dependencies: AppDependencies = {},
 ): FastifyInstance {
+  const hosting = dependencies.hosting ?? {};
   const app = Fastify({
+    trustProxy: hosting.trustProxy ?? false,
+    requestTimeout: hosting.requestTimeoutMs ?? 0,
     logger: {
       level: config.LOG_LEVEL,
       // Request headers are not logged by default; redact the key header anyway (ADR-057).
@@ -57,6 +73,9 @@ export function buildApp(
 
   registerErrorHandling(app);
   registerHostCheck(app, dependencies.allowedHosts);
+  if (hosting.limits) registerAbuseLimits(app, hosting.limits);
+  registerSecurityHeaders(app, hosting.webDistDir ? cspForBuild(hosting.webDistDir) : null);
+  if (hosting.webDistDir) registerWebApp(app, hosting.webDistDir);
   registerHealthRoutes(app, dependencies.aiStatus);
   registerCompareRoutes(app);
   registerContextRoutes(app);

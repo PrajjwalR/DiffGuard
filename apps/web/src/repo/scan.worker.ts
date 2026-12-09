@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import '../zod-config';
 import { fromDirectoryHandle, fromPathList, scanFolder } from '@ai-code-reviewer/repo-scan';
 import type { ReadOutcome, ScanRoot, ScanSession } from '@ai-code-reviewer/repo-scan';
 import type { GitOp } from './git-protocol';

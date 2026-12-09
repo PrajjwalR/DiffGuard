@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -111,5 +112,44 @@ export async function interceptApi(page: Page, results: unknown[]) {
         .filter((path) => path.startsWith('/api/')),
     /** Every request body the page sent, as text. */
     sentText: () => requests.map((request) => request.postData() ?? '').join('\n'),
+  };
+}
+
+/**
+ * A real Git repository (main and feature branches; `.env` committed and
+ * changed, so excluded files are exercised), packed with `git gc`.
+ */
+export function createGitRepo() {
+  const base = mkdtempSync(join(tmpdir(), 'acr-e2e-git-'));
+  const dir = join(base, 'shop');
+  mkdirSync(dir);
+  const run = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: dir,
+      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' },
+    });
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  run('init', '-q', '-b', 'main');
+  run('config', 'user.name', 'E2E');
+  run('config', 'user.email', 'e2e@example.com');
+  run('config', 'commit.gpgsign', 'false');
+  write('src/price.ts', 'export const price = (n: number) => n * 2;\n');
+  write('.env', 'TOKEN=E2E_ENV_VALUE_never_sent\n');
+  run('add', '-A', '-f');
+  run('commit', '-q', '-m', 'Initial commit');
+  run('checkout', '-q', '-b', 'feature');
+  write('src/price.ts', 'export const price = (n: number) => n * 3;\n');
+  write('.env', 'TOKEN=E2E_ENV_VALUE_changed_never_sent\n');
+  run('commit', '-q', '-am', 'Price triples');
+  run('gc', '-q');
+  run('checkout', '-q', 'main');
+  return {
+    dir,
+    remove: () => {
+      rmSync(base, { recursive: true, force: true });
+    },
   };
 }

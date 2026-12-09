@@ -52,6 +52,8 @@ export default defineConfig({
   build: {
     // Only lazily loaded grammar chunks come near this; initial code is checked by the budget above.
     chunkSizeWarningLimit: 1000,
+    // Fonts are never inlined as data: URIs, so the CSP can keep `font-src 'self'` (ADR-058).
+    assetsInlineLimit: (filePath) => (/\.woff2?$/.test(filePath) ? false : undefined),
   },
   // Module workers can split code: Git support (Phase 6) loads only on the first Git request.
   worker: { format: 'es' },

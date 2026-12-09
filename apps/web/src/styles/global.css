@@ -87,11 +87,14 @@ kbd {
 }
 
 /*
- * Light theme: syntax colours (purple, red, grey) fall below 4.5:1 on the
- * word highlights, so changed words use the body text colour (WCAG AA,
- * Stage 8.11). The highlight still marks the change.
+ * Syntax colours (red, purple, grey) fall below 4.5:1 on the word highlights in
+ * both themes (light found in Stage 8.11, dark in Stage 10.3: #ff7b72 on the
+ * dark removed-word background is 3.6:1), so changed words use the body text
+ * colour. The highlight still marks the change.
  */
+.tk:is(.word-added, .word-removed),
 :root[data-theme='light'] .tk:is(.word-added, .word-removed),
+:is(.word-added, .word-removed) .tk,
 :root[data-theme='light'] :is(.word-added, .word-removed) .tk {
   color: var(--text);
 }

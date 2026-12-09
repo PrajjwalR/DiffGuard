@@ -9,6 +9,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: Size;
   /** Icon shown before the label (decorative). */
   icon?: ReactNode;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /** The app's only button style. One primary action per area; secondary and ghost for the rest. */
@@ -19,10 +20,12 @@ export function Button({
   className,
   children,
   type = 'button',
+  ref,
   ...rest
 }: ButtonProps) {
   return (
     <button
+      ref={ref}
       type={type}
       className={[styles.button, styles[variant], styles[size], className]
         .filter(Boolean)

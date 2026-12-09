@@ -8,6 +8,9 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const API_PORT = 3191;
 const WEB_PORT = 4191;
+/** Production mode (ADR-057, ADR-058): the API serves the web build, users bring keys. */
+export const PRODUCTION_PORT = 3192;
+const FAKE_PROVIDER_PORT = 3193;
 const desktop = { viewport: { width: 1440, height: 900 } };
 
 export default defineConfig({
@@ -37,6 +40,39 @@ export default defineConfig({
         LOG_LEVEL: 'warn',
         ANTHROPIC_API_KEY: '',
         GEMINI_API_KEY: '',
+        RATE_LIMIT_PER_MINUTE: '5000',
+        RATE_LIMIT_AI_PER_MINUTE: '500',
+      },
+      reuseExistingServer: false,
+    },
+    {
+      // A local stand-in for Gemini and Anthropic: no real key or AI call, ever.
+      command: `apps/api/node_modules/.bin/tsx e2e/fake-provider.ts`,
+      cwd: '..',
+      port: FAKE_PROVIDER_PORT,
+      env: { FAKE_PROVIDER_PORT: String(FAKE_PROVIDER_PORT) },
+      reuseExistingServer: false,
+    },
+    {
+      // The production setup: one origin, the web build served with its CSP, user keys only.
+      command: `apps/api/node_modules/.bin/tsx --conditions=source apps/api/src/server.ts`,
+      cwd: '..',
+      url: `http://127.0.0.1:${PRODUCTION_PORT}/api/health`,
+      env: {
+        PORT: String(PRODUCTION_PORT),
+        HOST: '127.0.0.1',
+        LOG_LEVEL: 'warn',
+        AI_KEY_SOURCE: 'user',
+        AI_PROVIDER: 'gemini',
+        AI_REVIEW_MODEL: 'gemini-3.5-flash-lite',
+        ANTHROPIC_API_KEY: '',
+        GEMINI_API_KEY: '',
+        WEB_DIST_DIR: 'apps/web/dist',
+        GEMINI_BASE_URL: `http://127.0.0.1:${FAKE_PROVIDER_PORT}/gemini`,
+        ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE_PROVIDER_PORT}/anthropic`,
+        // Three engines run in parallel from one address.
+        RATE_LIMIT_PER_MINUTE: '5000',
+        RATE_LIMIT_AI_PER_MINUTE: '500',
       },
       reuseExistingServer: false,
     },

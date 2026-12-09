@@ -298,6 +298,17 @@ describe('Bring Your Own Key (ADR-057)', () => {
     expect(screen.getByRole('dialog', { name: 'AI provider' })).toBeInTheDocument();
   });
 
+  it('moves focus to "Use this key" after a successful check, and Esc still closes', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    render(<App />);
+    const dialog = await addKey(user);
+    await within(dialog).findByText(/The key works/);
+    expect(within(dialog).getByRole('button', { name: 'Use this key' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('keeps keyboard focus inside the dialog and returns it on close', async () => {
     mockApi();
     const user = userEvent.setup();

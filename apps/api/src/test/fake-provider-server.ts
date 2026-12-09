@@ -28,9 +28,16 @@ const REVIEW = {
 
 export async function startFakeProviderServer(
   validKeys: readonly string[],
+  port = 0,
 ): Promise<FakeProviderServer> {
   const requests: FakeProviderRequest[] = [];
   const server = createServer((req, res) => {
+    // End-to-end tests read what the fake received (they run in another process).
+    if (req.url === '/__requests') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(requests));
+      return;
+    }
     requests.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers });
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
@@ -113,11 +120,11 @@ export async function startFakeProviderServer(
     });
   });
   await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(port, '127.0.0.1', resolve);
   });
-  const { port } = server.address() as AddressInfo;
+  const { port: bound } = server.address() as AddressInfo;
   return {
-    baseUrl: `http://127.0.0.1:${port}`,
+    baseUrl: `http://127.0.0.1:${bound}`,
     requests,
     close: () =>
       new Promise<void>((resolve) => {

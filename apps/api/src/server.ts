@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createReviewProvider, describeAiConfig } from './providers/index.js';
@@ -21,6 +22,17 @@ async function main(): Promise<void> {
     ...(userKeys ? { userKeys: config } : {}),
     reviewTimeoutMs: config.AI_REVIEW_TIMEOUT_MS,
     allowedHosts: [config.HOST, ...config.ALLOWED_HOSTS],
+    hosting: {
+      webDistDir: config.WEB_DIST_DIR ? resolve(config.WEB_DIST_DIR) : undefined,
+      trustProxy: config.TRUST_PROXY,
+      limits: {
+        perMinute: config.RATE_LIMIT_PER_MINUTE,
+        aiPerMinute: config.RATE_LIMIT_AI_PER_MINUTE,
+        maxConcurrentAi: config.MAX_CONCURRENT_AI,
+      },
+      // The AI time budget plus time to upload, answer, and download.
+      requestTimeoutMs: config.AI_REVIEW_TIMEOUT_MS + 60_000,
+    },
     aiStatus: describeAiConfig(config, reviewProvider),
   });
   if (userKeys) {
