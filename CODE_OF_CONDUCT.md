@@ -9,7 +9,7 @@ space.
 
 ## Reporting
 
-Report unacceptable behaviour privately to the maintainer at **CONTACT_EMAIL_TO_BE_ADDED**.
+Report unacceptable behaviour privately to the maintainer at **prajjwalforwork@gmail.com**.
 Reports are handled confidentially. The maintainer may remove comments, close discussions, or
 block participants who break this code of conduct, following the enforcement guidelines of the
 Contributor Covenant.
