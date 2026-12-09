@@ -7,7 +7,14 @@ export type ReviewState =
   | { status: 'loading'; request: ReviewRequest; startedAt: number }
   /** `reviewId` increases with every review, so views can reset per result. */
   | { status: 'success'; request: ReviewRequest; result: ReviewResult; reviewId: number }
-  | { status: 'error'; request: ReviewRequest; message: string; retryable: boolean };
+  | {
+      status: 'error';
+      request: ReviewRequest;
+      message: string;
+      retryable: boolean;
+      /** API error code, e.g. `PROVIDER_AUTH_FAILED`, when the API sent one. */
+      code?: string;
+    };
 
 /**
  * Runs AI reviews. Only one review runs at a time: starting another, cancelling,
@@ -40,6 +47,7 @@ export function useReview() {
           request,
           message: isApiError ? error.message : 'Unexpected error during the review',
           retryable: isApiError ? error.retryable !== false : true,
+          ...(isApiError ? { code: error.code } : {}),
         });
       },
     );

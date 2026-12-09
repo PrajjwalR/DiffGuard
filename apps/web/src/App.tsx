@@ -1,4 +1,10 @@
-import { CONTEXT_LIMITS, normalizeContextPath, REVIEW_LIMITS } from '@ai-code-reviewer/shared';
+import {
+  CONTEXT_LIMITS,
+  normalizeContextPath,
+  PROVIDER_LABEL,
+  REVIEW_LIMITS,
+  USER_PROVIDERS,
+} from '@ai-code-reviewer/shared';
 import type {
   CompareRequest,
   RepositoryMap,
@@ -6,12 +12,15 @@ import type {
   ReviewFinding,
   ReviewRequest,
   ReviewResult,
+  UserProvider,
 } from '@ai-code-reviewer/shared';
 import { GitCompareArrows, RefreshCw, Sparkles, WandSparkles } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { extraChars, isSameExtras, MAX_EXTRA_CHANGES } from './changes/change-set';
 import type { ExtraChange } from './changes/change-set';
 import { acknowledgeChangeSecrets, scanChangeSecrets } from './changes/change-secrets';
+import { useAiCredentials } from './byok/key-store';
+import { ProviderSettings } from './components/byok/ProviderSettings';
 import { ChangeSetStrip } from './components/ChangeSetStrip';
 import { CodePeek } from './components/CodePeek';
 import { DiffFileTabs } from './components/diff/DiffFileTabs';
@@ -120,6 +129,9 @@ const GitHubPanel = lazy(() =>
   import('./components/github/GitHubPanel').then((module) => ({ default: module.GitHubPanel })),
 );
 
+const isUserProvider = (value: string): value is UserProvider =>
+  (USER_PROVIDERS as readonly string[]).includes(value);
+
 const NO_CHANGE_SECRETS = { messages: [], blocked: false, needsConfirmation: false };
 
 /**
@@ -190,6 +202,8 @@ function Workbench() {
   const [diffFile, setDiffFile] = useState<string | null>(null);
   /** What the AI review looks for (Stage 8.4). */
   const [focus, setFocus] = useState<ReviewFocus>('general');
+  const credentials = useAiCredentials();
+  const [keySettingsOpen, setKeySettingsOpen] = useState(false);
   /** The compared code whose possible secrets the user confirmed (ADR-054); a new comparison resets it. */
   const [secretsConfirmedFor, setSecretsConfirmedFor] = useState<CompareRequest | null>(null);
   const repositoryMap = useRepositoryMap(
@@ -310,14 +324,33 @@ function Workbench() {
     [isStale, reviewResult, shownFile, primaryName, multiFile],
   );
 
-  const provider: ProviderInfo | null =
-    health.kind === 'online' && health.health.ai
+  const serverAi = health.kind === 'online' ? (health.health.ai ?? null) : null;
+  const userKeys = serverAi?.keySource === 'user';
+  const provider: ProviderInfo | null = serverAi
+    ? userKeys
       ? {
-          label: providerLabel(health.health.ai.provider),
-          model: health.health.ai.model,
-          configured: health.health.ai.configured,
+          // Bring Your Own Key (ADR-057): the user's key, if they added one.
+          label: credentials ? PROVIDER_LABEL[credentials.provider] : 'your AI provider',
+          model: credentials?.model ?? '',
+          configured: credentials !== null,
+          keySource: 'user',
         }
+      : {
+          label: providerLabel(serverAi.provider),
+          model: serverAi.model,
+          configured: serverAi.configured,
+          keySource: 'server',
+        }
+    : null;
+  const suggestedProvider =
+    serverAi && isUserProvider(serverAi.provider)
+      ? { provider: serverAi.provider, model: serverAi.model }
       : null;
+  const openKeySettings = userKeys
+    ? () => {
+        setKeySettingsOpen(true);
+      }
+    : undefined;
 
   const relatedFiles: ReadyFile[] = contextEntries.map((entry) => {
     const path = normalizeContextPath(entry.path);
@@ -718,7 +751,21 @@ function Workbench() {
 
   return (
     <div className={styles.app} data-narrow={isNarrow}>
-      <TopBar health={health} theme={theme} onToggleTheme={toggleTheme} />
+      <TopBar
+        health={health}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        credentials={credentials}
+        onOpenKeySettings={openKeySettings}
+      />
+      {keySettingsOpen && (
+        <ProviderSettings
+          suggested={suggestedProvider}
+          onClose={() => {
+            setKeySettingsOpen(false);
+          }}
+        />
+      )}
       <StepNav steps={steps} />
 
       <main className={styles.main}>
@@ -895,6 +942,7 @@ function Workbench() {
                     state={reviewState}
                     provider={provider}
                     relatedFiles={relatedFiles}
+                    onOpenKeySettings={openKeySettings}
                     changeSecrets={changeSecrets}
                     changeSecretsConfirmed={secretsConfirmed}
                     onConfirmChangeSecrets={(confirmed) => {

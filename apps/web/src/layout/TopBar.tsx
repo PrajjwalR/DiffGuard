@@ -1,3 +1,5 @@
+import { PROVIDER_LABEL } from '@ai-code-reviewer/shared';
+import type { AiCredentials } from '../byok/key-store';
 import { Moon, Sun } from 'lucide-react';
 import { BRAND, BrandMark } from '../brand';
 import type { HealthState } from '../hooks/useHealth';
@@ -7,7 +9,15 @@ import { IconButton } from '../ui/Button';
 import styles from './TopBar.module.css';
 
 /** API and AI provider status, from `GET /api/health` (never sample data). */
-function ProviderStatus({ health }: { health: HealthState }) {
+function ProviderStatus({
+  health,
+  credentials,
+  onOpenKeySettings,
+}: {
+  health: HealthState;
+  credentials: AiCredentials | null;
+  onOpenKeySettings: (() => void) | undefined;
+}) {
   if (health.kind === 'loading') {
     return (
       <span className={styles.status} data-state="loading" role="status">
@@ -24,6 +34,29 @@ function ProviderStatus({ health }: { health: HealthState }) {
     );
   }
   const ai = health.health.ai;
+  // Bring Your Own Key (ADR-057): the status is the way into the user's key settings.
+  if (ai?.keySource === 'user' && onOpenKeySettings) {
+    return (
+      <button
+        type="button"
+        className={`${styles.status} ${styles.statusButton}`}
+        data-state={credentials ? 'online' : 'warning'}
+        onClick={onOpenKeySettings}
+        aria-haspopup="dialog"
+      >
+        <span className={styles.dot} aria-hidden />
+        {credentials ? (
+          <>
+            <span className="visually-hidden">AI provider settings. Using your key: </span>
+            <span className={styles.provider}>{PROVIDER_LABEL[credentials.provider]}</span>
+            <span className={styles.model}>{credentials.model}</span>
+          </>
+        ) : (
+          <span className={styles.provider}>Add your API key</span>
+        )}
+      </button>
+    );
+  }
   const state = ai && !ai.configured ? 'warning' : 'online';
   return (
     <span
@@ -54,10 +87,15 @@ export function TopBar({
   health,
   theme,
   onToggleTheme,
+  credentials = null,
+  onOpenKeySettings,
 }: {
   health: HealthState;
   theme: Theme;
   onToggleTheme: () => void;
+  /** The user's own key, when the server uses user keys (ADR-057). */
+  credentials?: AiCredentials | null;
+  onOpenKeySettings?: (() => void) | undefined;
 }) {
   return (
     <header className={styles.topbar}>
@@ -72,7 +110,11 @@ export function TopBar({
         </h1>
       </div>
       <div className={styles.right}>
-        <ProviderStatus health={health} />
+        <ProviderStatus
+          health={health}
+          credentials={credentials}
+          onOpenKeySettings={onOpenKeySettings}
+        />
         <IconButton
           aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           title={theme === 'dark' ? 'Light theme' : 'Dark theme'}

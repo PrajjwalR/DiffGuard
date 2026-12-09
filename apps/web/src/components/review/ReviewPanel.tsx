@@ -10,6 +10,7 @@ import type {
   Severity,
 } from '@ai-code-reviewer/shared';
 import {
+  KeyRound,
   Braces,
   Bug,
   FileCode,
@@ -51,7 +52,16 @@ export interface ProviderInfo {
   label: string;
   model: string;
   configured: boolean;
+  /** `user`: the person reviewing brings their own key (ADR-057). */
+  keySource: 'server' | 'user';
 }
+
+/** Errors that the user's key settings can fix. */
+const KEY_ERROR_CODES = new Set([
+  'API_KEY_REQUIRED',
+  'PROVIDER_AUTH_FAILED',
+  'PROVIDER_REQUEST_REJECTED',
+]);
 
 /** A related file as the ready state lists it. */
 export interface ReadyFile {
@@ -72,6 +82,8 @@ interface ReviewPanelProps {
   relatedFiles: readonly ReadyFile[];
   /** Why the related files block a review (e.g. an invalid path), or null. */
   contextBlockedReason: string | null;
+  /** Opens AI provider settings (user keys). */
+  onOpenKeySettings?: (() => void) | undefined;
   /** Secret findings in the changed code (ADR-054). */
   changeSecrets: ChangeSecrets;
   changeSecretsConfirmed: boolean;
@@ -157,6 +169,7 @@ function ReadyState({
   canReview,
   onReview,
   focus,
+  onOpenKeySettings,
 }: {
   focus: ReviewFocus;
   request: ReviewRequest;
@@ -164,6 +177,7 @@ function ReadyState({
   provider: ProviderInfo | null;
   canReview: boolean;
   onReview: () => void;
+  onOpenKeySettings: (() => void) | undefined;
 }) {
   const extras = request.additionalChanges ?? [];
   const kind = focus === 'security' ? 'security-focused' : 'bug-focused';
@@ -270,10 +284,28 @@ function ReadyState({
         >
           Review with AI
         </Button>
-        <span className={styles.fine}>
-          <Lock size={12} aria-hidden /> API key stays on the server
-          {provider && ` · ${provider.label} · ${provider.model}`}
-        </span>
+        {provider?.keySource === 'user' ? (
+          provider.configured ? (
+            <span className={styles.fine}>
+              <Lock size={12} aria-hidden /> Your key · {provider.label} · {provider.model} · kept
+              in this tab only
+            </span>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<KeyRound size={14} aria-hidden />}
+              onClick={onOpenKeySettings}
+            >
+              Add your API key to review
+            </Button>
+          )
+        ) : (
+          <span className={styles.fine}>
+            <Lock size={12} aria-hidden /> API key stays on the server
+            {provider && ` · ${provider.label} · ${provider.model}`}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -623,8 +655,14 @@ export function ReviewPanel(props: ReviewPanelProps) {
   const secretsBlock =
     props.changeSecrets.blocked ||
     (props.changeSecrets.needsConfirmation && !props.changeSecretsConfirmed);
+  const needsKey = props.provider?.keySource === 'user' && !props.provider.configured;
   const canReview =
-    hasChanges && !isStale && !tooLarge && contextBlockedReason === null && !secretsBlock;
+    hasChanges &&
+    !isStale &&
+    !tooLarge &&
+    contextBlockedReason === null &&
+    !secretsBlock &&
+    !needsKey;
   const relatedCount = request.context?.length ?? 0;
 
   let body: ReactNode;
@@ -656,17 +694,29 @@ export function ReviewPanel(props: ReviewPanelProps) {
       <div role="alert">
         <Callout tone="danger" title="The review could not be completed">
           <p>Review failed: {state.message}</p>
-          {state.retryable && (
+          {state.code && KEY_ERROR_CODES.has(state.code) && props.onOpenKeySettings ? (
             <div className={styles.calloutAction}>
               <Button
                 size="sm"
-                icon={<RefreshCw size={14} aria-hidden />}
-                onClick={props.onReview}
-                disabled={!canReview}
+                icon={<KeyRound size={14} aria-hidden />}
+                onClick={props.onOpenKeySettings}
               >
-                Retry review
+                AI provider settings
               </Button>
             </div>
+          ) : (
+            state.retryable && (
+              <div className={styles.calloutAction}>
+                <Button
+                  size="sm"
+                  icon={<RefreshCw size={14} aria-hidden />}
+                  onClick={props.onReview}
+                  disabled={!canReview}
+                >
+                  Retry review
+                </Button>
+              </div>
+            )
           )}
         </Callout>
       </div>
@@ -709,6 +759,7 @@ export function ReviewPanel(props: ReviewPanelProps) {
         canReview={canReview}
         onReview={props.onReview}
         focus={props.focus}
+        onOpenKeySettings={props.onOpenKeySettings}
       />
     );
   }

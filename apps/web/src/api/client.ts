@@ -1,9 +1,11 @@
 import {
+  AI_KEY_HEADERS,
   apiErrorResponseSchema,
   contextSummarySchema,
   diffResultSchema,
   healthResponseSchema,
   investigationResultSchema,
+  providerCheckResponseSchema,
   reviewResultSchema,
 } from '@ai-code-reviewer/shared';
 import type {
@@ -13,10 +15,13 @@ import type {
   HealthResponse,
   InvestigateRequest,
   InvestigationResult,
+  ProviderCheckResponse,
   ReviewRequest,
   ReviewResult,
+  UserProvider,
 } from '@ai-code-reviewer/shared';
 import type { z } from 'zod';
+import { aiKeyStore } from '../byok/key-store';
 
 /** Thrown for any failed API call: network failure, non-2xx status, or malformed body. */
 export class ApiClientError extends Error {
@@ -38,6 +43,19 @@ interface RequestOptions {
   method?: 'GET' | 'POST';
   body?: unknown;
   signal?: AbortSignal | undefined;
+  /** Extra headers, e.g. the user's own AI key (ADR-057). */
+  headers?: Record<string, string>;
+}
+
+/** The user's key headers for an AI request, if they brought a key (ADR-057). */
+function aiKeyHeaders(): Record<string, string> {
+  const credentials = aiKeyStore.get();
+  if (!credentials) return {};
+  return {
+    [AI_KEY_HEADERS.provider]: credentials.provider,
+    [AI_KEY_HEADERS.apiKey]: credentials.apiKey,
+    [AI_KEY_HEADERS.model]: credentials.model,
+  };
 }
 
 /**
@@ -48,9 +66,9 @@ interface RequestOptions {
 async function requestJson<T>(
   path: string,
   schema: z.ZodType<T>,
-  { method = 'GET', body, signal }: RequestOptions = {},
+  { method = 'GET', body, signal, headers: extraHeaders = {} }: RequestOptions = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...extraHeaders };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   let response: Response;
@@ -102,7 +120,12 @@ export function compareCode(request: CompareRequest, signal?: AbortSignal): Prom
 
 /** Runs an AI review. Only ever called from an explicit user action. */
 export function reviewCode(request: ReviewRequest, signal?: AbortSignal): Promise<ReviewResult> {
-  return requestJson('/api/review', reviewResultSchema, { method: 'POST', body: request, signal });
+  return requestJson('/api/review', reviewResultSchema, {
+    method: 'POST',
+    body: request,
+    signal,
+    headers: aiKeyHeaders(),
+  });
 }
 
 /** Shows what a review would include. Free: the API makes no AI call for this. */
@@ -126,5 +149,22 @@ export function investigateFinding(
     method: 'POST',
     body: request,
     signal,
+    headers: aiKeyHeaders(),
+  });
+}
+
+/**
+ * Checks a key by listing the models it can use (free with every supported
+ * provider). The key goes in a header, never in the URL or body.
+ */
+export function checkProviderKey(
+  provider: UserProvider,
+  apiKey: string,
+  signal?: AbortSignal,
+): Promise<ProviderCheckResponse> {
+  return requestJson('/api/provider/check', providerCheckResponseSchema, {
+    method: 'POST',
+    signal,
+    headers: { [AI_KEY_HEADERS.provider]: provider, [AI_KEY_HEADERS.apiKey]: apiKey },
   });
 }
