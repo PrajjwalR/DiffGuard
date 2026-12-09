@@ -18,6 +18,7 @@ async function main(): Promise<void> {
   const app = buildApp(config, {
     reviewProvider,
     reviewTimeoutMs: config.AI_REVIEW_TIMEOUT_MS,
+    allowedHosts: [config.HOST],
     aiStatus: describeAiConfig(config, reviewProvider),
   });
   if (reviewProvider) {

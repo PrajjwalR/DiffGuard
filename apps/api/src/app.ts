@@ -2,6 +2,7 @@ import type { AiProvider } from '@ai-code-reviewer/review-engine';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { AppConfig } from './config.js';
 import { registerErrorHandling } from './errors.js';
+import { registerHostCheck } from './host-check.js';
 import { registerCompareRoutes } from './routes/compare.js';
 import { registerContextRoutes } from './routes/context.js';
 import { registerHealthRoutes } from './routes/health.js';
@@ -15,6 +16,8 @@ export interface AppDependencies {
   reviewTimeoutMs?: number;
   /** Backoff base before an automatic retry (ADR-019); tests pass 0. */
   retryBaseDelayMs?: number;
+  /** Host names accepted besides loopback (ADR-056), e.g. a configured `HOST`. */
+  allowedHosts?: readonly string[];
   /** Provider and model reported by `GET /api/health` so the UI can show them. */
   aiStatus?: AiStatus;
 }
@@ -31,6 +34,7 @@ export function buildApp(
   const app = Fastify({ logger: { level: config.LOG_LEVEL } });
 
   registerErrorHandling(app);
+  registerHostCheck(app, dependencies.allowedHosts);
   registerHealthRoutes(app, dependencies.aiStatus);
   registerCompareRoutes(app);
   registerContextRoutes(app);

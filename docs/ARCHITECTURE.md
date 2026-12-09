@@ -358,6 +358,8 @@ to find every secret.
   - `gemini.ts` (ADR-022) calls `generateContent` with plain `fetch` and `responseJsonSchema`,
     sends the key in a header, makes exactly one call (the engine decides about retries), and
     logs nothing.
+- `src/host-check.ts` (ADR-056): refuses requests whose `Host` is not a loopback name (or the
+  configured `HOST`) with `403 HOST_NOT_ALLOWED`, before any route runs.
 - `src/routes/context.ts`: `POST /api/context/prepare` validates like a review and returns the
   context builder's `ContextSummary`. No AI call; logs counts only.
 - `src/routes/review.ts`:
@@ -490,7 +492,7 @@ Design language, tokens, components, and rules: see the `frontend-design-system`
 - **No live AI calls in tests.** The engine uses in-memory fake providers, routes inject a fake
   `AiProvider`, and the Anthropic adapter is tested with the real SDK over a fake `fetch`.
 - `pnpm check` = lint + typecheck + test + format check + build (ADR-021). After Stage 8.5:
-  685 tests (shared 109, repo-scan 109, review engine 212, API 129, web 110, review-eval 16), all checks passing
+  697 tests (shared 109, repo-scan 109, review engine 212, API 141, web 110, review-eval 16), all checks passing
   with no warnings. The scan worker is a separate ≈ 132 kB chunk loaded only when a folder is
   scanned.
 - **End-to-end (`pnpm e2e`, ADR-044):** Playwright runs `e2e/*.spec.ts` in Chromium, Firefox,

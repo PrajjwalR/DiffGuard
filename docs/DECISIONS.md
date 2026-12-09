@@ -818,6 +818,20 @@ else was considered. Superseded decisions stay in the log with their status upda
 - **Consequences:** Remove the overrides once ESLint depends on patched versions itself; run
   `pnpm audit` before each release.
 
+## ADR-056: The API answers only requests addressed to a loopback host (Stage 9.1)
+
+- **Date:** 2026-12-09 · **Status:** Accepted (security fix from the project audit)
+- **Context:** The API listens on `127.0.0.1` and has no CORS, so other websites cannot read
+  its responses, and non-JSON requests are refused (415), so cross-site form posts cannot reach
+  it. But it did not check the `Host` header: with DNS rebinding, a page on another domain can
+  point that domain at `127.0.0.1` and use the API as if same-origin (spending the AI quota).
+- **Decision:** An `onRequest` hook (`apps/api/src/host-check.ts`) refuses any request whose
+  `Host` is not `localhost`, `127.0.0.1`, `[::1]`, or the configured `HOST` with
+  `403 HOST_NOT_ALLOWED`, before any route runs. The Vite dev and preview proxies already send
+  `Host: 127.0.0.1:<port>` (`changeOrigin`).
+- **Consequences:** Reaching the API under another host name requires setting `HOST`. A hosted
+  deployment would replace this with the reverse proxy's host rules (`docs/RELEASE_READINESS.md`).
+
 ## Phase 4 limits (owner decisions D5, D7, D8, point 2)
 
 Recorded for reference; implemented in later stages. Review limits stay at 20 files and
