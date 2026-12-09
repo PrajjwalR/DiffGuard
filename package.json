@@ -2,7 +2,12 @@
   "name": "ai-code-reviewer",
   "version": "0.0.0",
   "private": true,
-  "description": "AI-powered code change review and investigation system.",
+  "description": "DiffGuard: AI-assisted code change review and investigation.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PrajjwalR/DiffGuard.git"
+  },
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "engines": {

@@ -1,15 +1,22 @@
-# AI Code Change Reviewer
+# DiffGuard
 
-An AI-powered code review and change-investigation system. It compares two versions of code,
-analyzes what changed, flags likely bugs and regressions with evidence, and will eventually
-reason across a whole repository.
+AI-assisted code change review. DiffGuard compares two versions of your code, shows a
+structured diff, and asks an AI model (Google Gemini or Anthropic Claude) for a bug-focused,
+evidence-based review: likely bugs and regressions, each with its location, the code that
+proves it, its impact, and a fix direction. It can take related files, a local project folder,
+Git history, or a GitHub pull request as context, and every finding can be investigated further.
+
+Licensed under the [MIT License](LICENSE). The app's interface still shows its working name,
+"AI Code Change Reviewer", and the workspace packages use the `@ai-code-reviewer/*` scope.
 
 ## Status
 
-**Phases 1–9 are complete; Phase 10 (public release with Bring Your Own Key) is implemented and
-tested, and waits for hosting and a domain** (`docs/DEPLOYMENT.md`, `docs/RELEASE_READINESS.md`).
-The quality gate (lint, type-check, all unit and integration tests, formatting, production
-build) and the end-to-end suite in Chromium, Firefox, and WebKit pass.
+All features below are implemented and tested. The app can be self-hosted as a single
+container where each user brings their own AI key (`docs/DEPLOYMENT.md`); there is no
+official public instance yet (`docs/RELEASE_READINESS.md`). Lint, type-check, unit and
+integration tests, formatting, the production build, and the end-to-end suite in Chromium,
+Firefox, and WebKit pass. Headings such as "Phase 4" refer to the development roadmap
+([docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)).
 
 - **Bring Your Own Key (Phase 10):** on a public deployment, each user adds their own Gemini or
   Anthropic key in **AI provider settings**, checks it (free), and picks a model. The key stays
@@ -65,9 +72,9 @@ See [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md).
 
 ## Known limitations
 
-- **Not deployed yet.** Everything for a public deployment is built and tested (one container,
-  BYOK, strict CSP, rate limits); a host and a domain are the remaining steps
-  (`docs/DEPLOYMENT.md`).
+- **No official public instance.** Everything for a deployment is built and tested (one
+  container, Bring Your Own Key, strict CSP, rate limits), and the container image build has
+  not been run yet (`docs/DEPLOYMENT.md`).
 - **Review quality is measured on a small synthetic set with one free model**
   (`docs/EVALUATION.md`); findings are assessments to verify.
 - **Input limits:** up to 5 changed files per review (60,000 characters / 2,000 lines per
@@ -82,16 +89,16 @@ See [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md) for the full list.
 
 ## Tech stack
 
-| Area            | Choice                                                                       |
-| --------------- | ---------------------------------------------------------------------------- |
-| Monorepo        | pnpm workspaces                                                              |
-| Frontend        | React 19, Vite, TypeScript, CSS Modules                                      |
-| Backend         | Node.js, Fastify 5, TypeScript                                               |
-| Shared contract | Zod 4 schemas + inferred types (`packages/shared`)                           |
-| AI provider     | Anthropic Claude via `@anthropic-ai/sdk` (behind a provider interface)       |
-| Testing         | Vitest; Playwright end-to-end (Chromium, Firefox, WebKit)                    |
-| Project folders | Browser Web Worker; `ignore` (.gitignore); `isomorphic-git` (Git, read-only) |
-| Quality         | ESLint (type-aware), Prettier, strict TypeScript                             |
+| Area            | Choice                                                                              |
+| --------------- | ----------------------------------------------------------------------------------- |
+| Monorepo        | pnpm workspaces                                                                     |
+| Frontend        | React 19, Vite, TypeScript, CSS Modules                                             |
+| Backend         | Node.js, Fastify 5, TypeScript                                                      |
+| Shared contract | Zod 4 schemas + inferred types (`packages/shared`)                                  |
+| AI providers    | Anthropic Claude (`@anthropic-ai/sdk`) or Google Gemini (REST), behind an interface |
+| Testing         | Vitest; Playwright end-to-end (Chromium, Firefox, WebKit)                           |
+| Project folders | Browser Web Worker; `ignore` (.gitignore); `isomorphic-git` (Git, read-only)        |
+| Quality         | ESLint (type-aware), Prettier, strict TypeScript                                    |
 
 ## Repository layout
 
@@ -103,7 +110,10 @@ packages/
   shared/              Shared Zod schemas and types (incl. secret detection)
   repo-scan/           Browser-side project folder scanning (exclusions, .gitignore, limits)
   review-engine/       Framework-agnostic diff + AI review pipeline (no vendor SDKs)
-docs/                  Roadmap, architecture, decision log
+  review-eval/         Review-quality evaluation set and scoring (live AI runs are opt-in)
+e2e/                   Playwright end-to-end and accessibility tests
+scripts/               Deployment smoke test
+docs/                  Roadmap, architecture, decision log, deployment, privacy
 ```
 
 ## Prerequisites
@@ -345,4 +355,12 @@ a fake `fetch`, so you can run the full suite without an API key.
 - [Evaluation results](docs/EVALUATION.md)
 - [Release readiness](docs/RELEASE_READINESS.md)
 - [Deployment](docs/DEPLOYMENT.md)
+- [Privacy](docs/PRIVACY.md)
 - [Privacy (in-app page source)](apps/web/public/privacy.html)
+
+## Contributing, security, and license
+
+- [Contributing guide](CONTRIBUTING.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md): report vulnerabilities privately, not in public issues.
+- [MIT License](LICENSE)
