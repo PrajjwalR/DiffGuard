@@ -7,8 +7,10 @@ import { ApiError } from '../errors.js';
 import { parseRequest } from '../validation.js';
 
 export interface ReviewRouteOptions {
-  /** `null` when no provider is configured. */
-  provider: AiProvider | null;
+  /** The provider for this request (ADR-057); `null` when none is configured. */
+  resolveProvider: (request: FastifyRequest) => AiProvider | null;
+  /** Whose key pays: changes how key failures are worded. */
+  keySource: 'server' | 'user';
   timeoutMs?: number | undefined;
   /** Backoff base before an automatic retry; tests pass 0. */
   retryBaseDelayMs?: number | undefined;
@@ -58,9 +60,28 @@ const HTTP_STATUS: Readonly<Record<ReviewErrorCode, number>> = {
   INVALID_MODEL_OUTPUT: 502,
 };
 
+/** With user keys, a rejected key or model is the user's to fix, so it says so (ADR-057). */
+const USER_KEY_ERRORS: Partial<Record<ReviewErrorCode, [number, string]>> = {
+  PROVIDER_AUTH_FAILED: [
+    401,
+    'The AI provider rejected your API key. Check or replace it in AI provider settings.',
+  ],
+  PROVIDER_REQUEST_REJECTED: [
+    400,
+    'The AI provider rejected the request. Check the selected model in AI provider settings.',
+  ],
+};
+
 /** Maps engine failures to the public API error; anything else stays an internal error. */
-export function toApiError(error: unknown): unknown {
+export function toApiError(error: unknown, keySource: 'server' | 'user' = 'server'): unknown {
   if (!(error instanceof ReviewError)) return error;
+  const userError = keySource === 'user' ? USER_KEY_ERRORS[error.code] : undefined;
+  if (userError) {
+    return new ApiError(userError[0], error.code, userError[1], {
+      retryable: false,
+      cause: error,
+    });
+  }
   return new ApiError(
     HTTP_STATUS[error.code],
     PUBLIC_CODE[error.code] ?? error.code,
@@ -96,7 +117,7 @@ export function registerReviewRoutes(app: FastifyInstance, options: ReviewRouteO
 
       try {
         const result = await reviewChange(input, {
-          provider: options.provider,
+          provider: options.resolveProvider(request),
           signal: controller.signal,
           timeoutMs: options.timeoutMs,
           ...retryOptions(request, options),
@@ -123,7 +144,7 @@ export function registerReviewRoutes(app: FastifyInstance, options: ReviewRouteO
         );
         return result;
       } catch (error) {
-        throw toApiError(error);
+        throw toApiError(error, options.keySource);
       } finally {
         release();
       }

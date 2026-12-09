@@ -9,6 +9,7 @@ describe('describeAiConfig', () => {
       provider: 'gemini',
       model: 'gemini-4-hydrogen',
       configured: false,
+      keySource: 'server',
     });
   });
 
@@ -19,7 +20,12 @@ describe('describeAiConfig', () => {
       AI_REVIEW_MODEL: 'claude-sonnet-5-5',
     });
     const status = describeAiConfig(config, createReviewProvider(config));
-    expect(status).toEqual({ provider: 'anthropic', model: 'claude-sonnet-5-5', configured: true });
+    expect(status).toEqual({
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      configured: true,
+      keySource: 'server',
+    });
     expect(JSON.stringify(status)).not.toContain('test-key');
   });
 });

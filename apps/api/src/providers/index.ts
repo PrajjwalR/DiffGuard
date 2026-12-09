@@ -46,5 +46,6 @@ export function describeAiConfig(config: AppConfig, provider: AiProvider | null)
     provider: config.AI_PROVIDER,
     model: provider?.model ?? config.AI_REVIEW_MODEL ?? DEFAULT_REVIEW_MODELS[config.AI_PROVIDER],
     configured: provider !== null,
+    keySource: config.AI_KEY_SOURCE,
   };
 }

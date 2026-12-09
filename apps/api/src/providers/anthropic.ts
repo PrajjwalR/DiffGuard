@@ -26,7 +26,7 @@ const REFUSAL_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
  * Translates SDK errors into provider-neutral kinds. Most specific first:
  * in the TypeScript SDK the connection and abort errors subclass `APIError`.
  */
-function toProviderError(error: unknown): unknown {
+export function toProviderError(error: unknown): unknown {
   const status =
     error instanceof Anthropic.APIError && typeof error.status === 'number'
       ? error.status

@@ -16,6 +16,11 @@ export const healthResponseSchema = z.object({
       model: z.string().min(1),
       /** `false` when the provider's API key is missing: reviews will report "not configured". */
       configured: z.boolean(),
+      /**
+       * Whose key pays (ADR-057): `server` (configured on the server) or `user` (each user
+       * brings their own; `provider` and `model` are then only the suggested defaults).
+       */
+      keySource: z.enum(['server', 'user']).optional(),
     })
     .optional(),
 });

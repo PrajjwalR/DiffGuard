@@ -5,8 +5,12 @@ describe('loadConfig', () => {
   it('applies defaults when variables are absent', () => {
     expect(loadConfig({})).toEqual({
       HOST: '127.0.0.1',
+      ALLOWED_HOSTS: [],
+      TRUST_PROXY: false,
+      WEB_DIST_DIR: undefined,
       PORT: 3001,
       LOG_LEVEL: 'info',
+      AI_KEY_SOURCE: 'server',
       AI_PROVIDER: 'anthropic',
       ANTHROPIC_API_KEY: undefined,
       GEMINI_API_KEY: undefined,
@@ -15,7 +19,39 @@ describe('loadConfig', () => {
       AI_REVIEW_TIMEOUT_MS: 180_000,
       AI_REVIEW_MAX_OUTPUT_TOKENS: 32_000,
       AI_REVIEW_REFUSAL_FALLBACK: true,
+      RATE_LIMIT_PER_MINUTE: 300,
+      RATE_LIMIT_AI_PER_MINUTE: 20,
+      MAX_CONCURRENT_AI: 8,
+      GEMINI_BASE_URL: undefined,
+      ANTHROPIC_BASE_URL: undefined,
     });
+  });
+
+  it('parses public-hosting settings (ADR-057, ADR-058)', () => {
+    const config = loadConfig({
+      AI_KEY_SOURCE: 'user',
+      ALLOWED_HOSTS: 'reviewer.example.com, www.reviewer.example.com,,',
+      TRUST_PROXY: 'true',
+      RATE_LIMIT_AI_PER_MINUTE: '5',
+    });
+    expect(config.AI_KEY_SOURCE).toBe('user');
+    expect(config.ALLOWED_HOSTS).toEqual(['reviewer.example.com', 'www.reviewer.example.com']);
+    expect(config.TRUST_PROXY).toBe(true);
+    expect(config.RATE_LIMIT_AI_PER_MINUTE).toBe(5);
+  });
+
+  it('refuses to start with a server key when users bring their own keys', () => {
+    expect(() => loadConfig({ AI_KEY_SOURCE: 'user', GEMINI_API_KEY: 'server-key-value' })).toThrow(
+      /must be unset when AI_KEY_SOURCE=user[\s\S]*GEMINI_API_KEY/,
+    );
+    let message = '';
+    try {
+      loadConfig({ AI_KEY_SOURCE: 'user', ANTHROPIC_API_KEY: 'server-key-value' });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toMatch(/ANTHROPIC_API_KEY/);
+    expect(message).not.toContain('server-key-value');
   });
 
   it('treats an empty API key as not configured', () => {

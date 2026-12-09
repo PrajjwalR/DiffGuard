@@ -51,7 +51,7 @@ const REFUSAL_FINISH_REASONS = new Set([
   'SPII',
 ]);
 
-function errorFromStatus(status: number, body: string): ProviderError {
+export function errorFromStatus(status: number, body: string): ProviderError {
   const details = { details: { status } };
   // An invalid key is reported as 400 INVALID_ARGUMENT, not 401.
   if (status === 401 || status === 403 || (status === 400 && /API[_ ]KEY/i.test(body))) {

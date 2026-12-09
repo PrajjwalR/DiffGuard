@@ -14,14 +14,18 @@ function loadDotEnvIfPresent(): void {
 async function main(): Promise<void> {
   loadDotEnvIfPresent();
   const config = loadConfig();
-  const reviewProvider = createReviewProvider(config);
+  const userKeys = config.AI_KEY_SOURCE === 'user';
+  const reviewProvider = userKeys ? null : createReviewProvider(config);
   const app = buildApp(config, {
     reviewProvider,
+    ...(userKeys ? { userKeys: config } : {}),
     reviewTimeoutMs: config.AI_REVIEW_TIMEOUT_MS,
-    allowedHosts: [config.HOST],
+    allowedHosts: [config.HOST, ...config.ALLOWED_HOSTS],
     aiStatus: describeAiConfig(config, reviewProvider),
   });
-  if (reviewProvider) {
+  if (userKeys) {
+    app.log.info("AI reviews use each user's own API key (AI_KEY_SOURCE=user); no server key");
+  } else if (reviewProvider) {
     app.log.info(
       { provider: reviewProvider.name, model: reviewProvider.model },
       'AI review enabled',

@@ -44,6 +44,17 @@ export {
   type RelationshipKind,
 } from './context.js';
 export { healthResponseSchema, type HealthResponse } from './health.js';
+export {
+  AI_KEY_HEADERS,
+  PROVIDER_LABEL,
+  providerCheckResponseSchema,
+  providerModelSchema,
+  USER_PROVIDERS,
+  userProviderSchema,
+  type ProviderCheckResponse,
+  type ProviderModel,
+  type UserProvider,
+} from './provider.js';
 export { detectLanguage, LANGUAGE_BY_EXTENSION } from './language.js';
 export {
   CONFIDENCE_LEVELS,

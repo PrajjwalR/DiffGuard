@@ -832,6 +832,35 @@ else was considered. Superseded decisions stay in the log with their status upda
 - **Consequences:** Reaching the API under another host name requires setting `HOST`. A hosted
   deployment would replace this with the reverse proxy's host rules (`docs/RELEASE_READINESS.md`).
 
+## ADR-057: Bring Your Own Key through the existing server, never stored (Stage 10.1)
+
+- **Date:** 2026-12-09 · **Status:** Accepted (owner decision: public release, users bring
+  their own AI keys and pay their provider directly)
+- **Options considered:**
+  - _Browser calls the provider directly._ Keeps the key off our server, but the review
+    engine (prompts, the retry policy, evidence verification, secret enforcement, limits) would
+    have to move into the browser, where none of it is enforceable, and it depends on each
+    provider allowing browser calls (CORS). Rejected: it would weaken the guarantees the
+    product is built on.
+  - _Server keeps the user's key (accounts, database)._ Rejected: storing third-party keys is
+    the largest liability we could take on, and the owner ruled out unnecessary accounts.
+  - _Chosen: the key rides along with each AI request._ The browser keeps it in memory; each
+    `/api/review`, `/api/investigate`, and `/api/provider/check` request carries it in
+    `x-ai-api-key` (plus `x-ai-provider`, `x-ai-model`), never in a URL or body. The server
+    builds a provider for that request only and drops it afterwards.
+- **Decision:** `AI_KEY_SOURCE=user` turns this on (`server`, the default, keeps the local,
+  server-key mode and the evaluation runner). In user mode the server refuses to start if
+  `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` is set, so the operator never pays by accident. Key
+  headers are validated (format only, never echoed); errors say "your API key" and are `401`.
+  `POST /api/provider/check` lists the models a key can use (free with both providers), which
+  is how a key is checked. Logs never contain request headers, and the key header is redacted
+  in case a future log line includes them. The Anthropic SDK reads no environment credential
+  when a key is passed, so a server variable can never stand in for a user's key (tested).
+- **Consequences:** Keys cross our server in memory, protected by HTTPS; a compromised server
+  could see keys in transit, which the privacy page states. Users re-enter the key after a
+  reload (no storage). Tests run the whole path against a local fake provider and prove the key
+  reaches only the provider, in a header, and never a response, error, log, or another request.
+
 ## Phase 4 limits (owner decisions D5, D7, D8, point 2)
 
 Recorded for reference; implemented in later stages. Review limits stay at 20 files and

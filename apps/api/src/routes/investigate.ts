@@ -20,7 +20,7 @@ export function registerInvestigateRoutes(app: FastifyInstance, options: ReviewR
       const release = abortOnDisconnect(reply, controller);
       try {
         const result = await investigateFinding(input, {
-          provider: options.provider,
+          provider: options.resolveProvider(request),
           signal: controller.signal,
           timeoutMs: options.timeoutMs,
           ...retryOptions(request, options),
@@ -44,7 +44,7 @@ export function registerInvestigateRoutes(app: FastifyInstance, options: ReviewR
         );
         return result;
       } catch (error) {
-        throw toApiError(error);
+        throw toApiError(error, options.keySource);
       } finally {
         release();
       }

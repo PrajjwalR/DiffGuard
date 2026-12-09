@@ -8,11 +8,18 @@ import { registerContextRoutes } from './routes/context.js';
 import { registerHealthRoutes } from './routes/health.js';
 import type { AiStatus } from './routes/health.js';
 import { registerInvestigateRoutes } from './routes/investigate.js';
+import { registerProviderRoutes } from './routes/provider.js';
 import { registerReviewRoutes } from './routes/review.js';
+import { createUserKeyResolver } from './providers/user-keys.js';
+import { AI_KEY_HEADERS } from '@ai-code-reviewer/shared';
 
 export interface AppDependencies {
-  /** AI provider for reviews; `null`/absent means reviews are not configured. */
+  /** AI provider for reviews (server key); `null`/absent means reviews are not configured. */
   reviewProvider?: AiProvider | null;
+  /** Tests capture log lines here to prove that keys never reach the logs. */
+  logStream?: { write: (line: string) => void };
+  /** Bring Your Own Key (ADR-057): each request's provider is built from the user's headers. */
+  userKeys?: AppConfig;
   reviewTimeoutMs?: number;
   /** Backoff base before an automatic retry (ADR-019); tests pass 0. */
   retryBaseDelayMs?: number;
@@ -31,7 +38,22 @@ export function buildApp(
   config: Pick<AppConfig, 'LOG_LEVEL'>,
   dependencies: AppDependencies = {},
 ): FastifyInstance {
-  const app = Fastify({ logger: { level: config.LOG_LEVEL } });
+  const app = Fastify({
+    logger: {
+      level: config.LOG_LEVEL,
+      // Request headers are not logged by default; redact the key header anyway (ADR-057).
+      redact: {
+        paths: [`req.headers["${AI_KEY_HEADERS.apiKey}"]`, 'req.headers.authorization'],
+        censor: '[redacted]',
+      },
+      ...(dependencies.logStream ? { stream: dependencies.logStream } : {}),
+    },
+  });
+  const userKeys = dependencies.userKeys;
+  const keySource = userKeys ? 'user' : 'server';
+  const resolveProvider = userKeys
+    ? createUserKeyResolver(userKeys)
+    : () => dependencies.reviewProvider ?? null;
 
   registerErrorHandling(app);
   registerHostCheck(app, dependencies.allowedHosts);
@@ -39,15 +61,19 @@ export function buildApp(
   registerCompareRoutes(app);
   registerContextRoutes(app);
   registerReviewRoutes(app, {
-    provider: dependencies.reviewProvider ?? null,
+    resolveProvider,
+    keySource,
     timeoutMs: dependencies.reviewTimeoutMs,
     retryBaseDelayMs: dependencies.retryBaseDelayMs,
   });
   registerInvestigateRoutes(app, {
-    provider: dependencies.reviewProvider ?? null,
+    resolveProvider,
+    keySource,
     timeoutMs: dependencies.reviewTimeoutMs,
     retryBaseDelayMs: dependencies.retryBaseDelayMs,
   });
+
+  registerProviderRoutes(app, userKeys ?? null);
 
   return app;
 }

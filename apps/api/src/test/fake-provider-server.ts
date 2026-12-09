@@ -1,0 +1,129 @@
+import { createServer } from 'node:http';
+import type { IncomingHttpHeaders } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+/**
+ * A local stand-in for the Gemini and Anthropic HTTP APIs, so Bring Your Own
+ * Key can be tested end to end without real keys or network access. It
+ * records every request it receives (URL and headers) and accepts only the
+ * keys it was told are valid.
+ */
+export interface FakeProviderRequest {
+  method: string;
+  url: string;
+  headers: IncomingHttpHeaders;
+}
+
+export interface FakeProviderServer {
+  baseUrl: string;
+  requests: FakeProviderRequest[];
+  close: () => Promise<void>;
+}
+
+const REVIEW = {
+  overallAssessment: 'Removes the initial value of reduce.',
+  majorRisk: null,
+  findings: [],
+};
+
+export async function startFakeProviderServer(
+  validKeys: readonly string[],
+): Promise<FakeProviderServer> {
+  const requests: FakeProviderRequest[] = [];
+  const server = createServer((req, res) => {
+    requests.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers });
+    const send = (status: number, body: unknown) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+    };
+    req.resume();
+    req.on('end', () => {
+      const url = req.url ?? '';
+      // Gemini: key in x-goog-api-key; an invalid key is a 400 mentioning API_KEY_INVALID.
+      if (url.startsWith('/gemini/')) {
+        const key = req.headers['x-goog-api-key'];
+        if (typeof key !== 'string' || !validKeys.includes(key)) {
+          send(400, {
+            error: {
+              code: 400,
+              message: 'API key not valid.',
+              status: 'INVALID_ARGUMENT',
+              details: [{ reason: 'API_KEY_INVALID' }],
+            },
+          });
+          return;
+        }
+        if (url.startsWith('/gemini/models?')) {
+          send(200, {
+            models: [
+              {
+                name: 'models/gemini-3.5-flash-lite',
+                displayName: 'Gemini 3.5 Flash-Lite',
+                supportedGenerationMethods: ['generateContent'],
+              },
+              {
+                name: 'models/gemini-embedding-2',
+                displayName: 'Embedding',
+                supportedGenerationMethods: ['embedContent'],
+              },
+              {
+                name: 'models/imagen-4',
+                displayName: 'Imagen',
+                supportedGenerationMethods: ['generateContent'],
+              },
+            ],
+          });
+          return;
+        }
+        send(200, {
+          candidates: [
+            { finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(REVIEW) }] } },
+          ],
+          modelVersion: url.split('/models/')[1]?.split(':')[0] ?? 'unknown',
+        });
+        return;
+      }
+      // Anthropic: the SDK sends an explicit key as `Authorization: Bearer <key>` (or `x-api-key`).
+      if (url.startsWith('/anthropic/v1/models')) {
+        const bearer = req.headers.authorization?.replace(/^Bearer /, '');
+        const key = bearer ?? req.headers['x-api-key'];
+        if (typeof key !== 'string' || !validKeys.includes(key)) {
+          send(401, {
+            type: 'error',
+            error: { type: 'authentication_error', message: 'invalid x-api-key' },
+          });
+          return;
+        }
+        send(200, {
+          data: [
+            {
+              type: 'model',
+              id: 'claude-sonnet-5-5',
+              display_name: 'Claude Sonnet 5.5',
+              created_at: '2026-01-01T00:00:00Z',
+            },
+          ],
+          has_more: false,
+          first_id: 'claude-sonnet-5-5',
+          last_id: 'claude-sonnet-5-5',
+        });
+        return;
+      }
+      send(404, { error: { message: 'not found' } });
+    });
+  });
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = server.address() as AddressInfo;
+  return {
+    baseUrl: `http://127.0.0.1:${port}`,
+    requests,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve();
+        });
+      }),
+  };
+}
