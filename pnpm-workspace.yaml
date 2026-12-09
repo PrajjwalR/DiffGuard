@@ -1,0 +1,12 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm blocks dependency install scripts by default. Allow-list only what is needed.
+onlyBuiltDependencies:
+  - esbuild
+
+# Security patches for transitive dev dependencies of ESLint (pnpm audit, 2026-12-08).
+overrides:
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  minimatch@>=11.0.6 <11.0.10: ^11.0.10

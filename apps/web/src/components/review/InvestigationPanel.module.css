@@ -1,0 +1,260 @@
+.panel {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.title,
+.subTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.title svg {
+  color: var(--accent-text);
+}
+
+.idle,
+.loading,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+.loading {
+  font-size: var(--text-sm);
+}
+
+.loading > span {
+  flex: 1;
+}
+
+.spin {
+  flex-shrink: 0;
+  color: var(--accent-text);
+  animation: spin 0.9s linear infinite;
+}
+
+.muted {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.result {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--s-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.result[data-verdict='confirmed'] .verdict svg {
+  color: var(--danger);
+}
+
+.result[data-verdict='refuted'] .verdict svg {
+  color: var(--success);
+}
+
+.result[data-verdict='inconclusive'] .verdict svg {
+  color: var(--warning);
+}
+
+.summary {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.evidence {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence > li {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-left: var(--s-3);
+  border-left: 2px solid var(--border-strong);
+}
+
+.evidence > li[data-supports='finding'] {
+  border-left-color: var(--danger);
+}
+
+.evidence > li[data-supports='against'] {
+  border-left-color: var(--success);
+}
+
+.evidenceHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.location {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 var(--s-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.location:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.location:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+
+.quote {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--code-bg);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.explanation {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--warning);
+}
+
+.list {
+  display: grid;
+  gap: var(--s-1);
+  margin: var(--s-1) 0 0;
+  padding-left: var(--s-4);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.list code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.requested {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.limitations summary {
+  width: fit-content;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.limitations ul {
+  margin: var(--s-2) 0;
+  padding-left: var(--s-4);
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.override {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--warning-soft);
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.override svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--warning);
+}
+
+.steps {
+  display: grid;
+  gap: 6px;
+  margin: var(--s-1) 0 0;
+  padding-left: var(--s-4);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.steps > li {
+  padding-left: 2px;
+}
+
+.steps > li > span {
+  margin-left: var(--s-2);
+}
+
+.steps > li[data-basis='assumed'] > span {
+  color: var(--text);
+}
+
+.quoteNumber {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-3);
+}

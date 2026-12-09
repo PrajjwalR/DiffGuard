@@ -1,0 +1,37 @@
+.region {
+  position: fixed;
+  right: var(--s-6);
+  bottom: var(--s-6);
+  z-index: 60;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+  box-shadow: var(--shadow-3);
+  font-size: var(--text-sm);
+  animation: rise var(--t-med) var(--ease) both;
+}
+
+.toast svg {
+  color: var(--success);
+}
+
+@media (max-width: 1279px) {
+  .region {
+    bottom: 80px;
+  }
+}
+
+@media (max-width: 639px) {
+  .region {
+    right: var(--s-3);
+    left: var(--s-3);
+  }
+}

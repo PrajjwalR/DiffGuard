@@ -1,0 +1,19 @@
+.note {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-text);
+}

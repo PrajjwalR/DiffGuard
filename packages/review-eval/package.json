@@ -1,0 +1,19 @@
+{
+  "name": "@ai-code-reviewer/review-eval",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Review-quality evaluation: synthetic changes with known answers, scoring, and a budgeted runner against the local API (Phase 8). Not shipped.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "eval": "tsx --conditions=source src/run.ts"
+  },
+  "dependencies": {
+    "@ai-code-reviewer/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "@ai-code-reviewer/review-engine": "workspace:*"
+  }
+}

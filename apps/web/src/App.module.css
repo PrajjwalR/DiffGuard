@@ -1,0 +1,209 @@
+.app {
+  min-height: 100vh;
+  padding-bottom: var(--s-10);
+}
+
+.app[data-narrow='true'] {
+  /* Room for the fixed action bar. */
+  padding-bottom: 88px;
+}
+
+.main {
+  display: grid;
+  gap: var(--s-5);
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--s-6);
+}
+
+.card {
+  min-width: 0;
+  padding: var(--s-6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  animation: rise var(--t-slow) var(--ease) both;
+}
+
+/* ---- Workspace: diff and review side by side on desktop ---- */
+
+.workspaceWrap {
+  display: grid;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-4);
+}
+
+.pane {
+  display: flex;
+  max-height: calc(100vh - var(--topbar-h) - var(--steps-h) - 48px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.diffPane[data-files='multi'] {
+  flex-direction: column;
+}
+
+.diffPane[data-files='multi'] > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+.viewSwitch {
+  display: inline-flex;
+  justify-self: start;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.viewSwitch button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 32px;
+  padding: 0 var(--s-4);
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-2);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.viewSwitch button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+
+.viewCount {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-2);
+}
+
+.viewCountAlert {
+  background: color-mix(in srgb, var(--sev-high) 18%, transparent);
+  color: var(--sev-high);
+}
+
+/* ---- Start screen ---- */
+
+.hero {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-4);
+  padding: var(--s-10) var(--s-6);
+  text-align: center;
+}
+
+.hero h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  letter-spacing: -0.02em;
+}
+
+.heroIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.heroSteps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 220px));
+  gap: var(--s-3);
+  margin: var(--s-2) 0;
+  padding: 0;
+  counter-reset: hero;
+  list-style: none;
+}
+
+.heroSteps li {
+  display: grid;
+  gap: 4px;
+  padding: var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  text-align: left;
+  counter-increment: hero;
+}
+
+.heroSteps li::before {
+  content: counter(hero);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--accent-text);
+}
+
+.heroSteps span {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+/* Tablet: one pane at a time, flowing with the page. */
+@media (max-width: 1279px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace[data-view='diff'] .reviewPane,
+  .workspace[data-view='review'] .diffPane {
+    display: none;
+  }
+
+  .pane {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .pane :global(*) {
+    /* Inner scroll areas become part of the page scroll. */
+    overscroll-behavior: auto;
+  }
+}
+
+@media (max-width: 639px) {
+  .main {
+    gap: var(--s-4);
+    padding: var(--s-4) var(--s-3);
+  }
+
+  .card {
+    padding: var(--s-4);
+  }
+
+  .pane {
+    padding: 0;
+  }
+
+  .heroSteps {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+}
+
+.loadingNote {
+  margin: var(--s-3) 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}

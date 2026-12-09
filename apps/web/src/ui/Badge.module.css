@@ -1,0 +1,65 @@
+.badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 var(--s-2);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.neutral {
+  border-color: var(--border);
+  background: var(--surface-2);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.accent {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.warning {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.critical {
+  background: color-mix(in srgb, var(--sev-critical) 16%, transparent);
+  color: var(--sev-critical);
+}
+
+.high {
+  background: color-mix(in srgb, var(--sev-high) 16%, transparent);
+  color: var(--sev-high);
+}
+
+.medium {
+  background: color-mix(in srgb, var(--sev-medium) 16%, transparent);
+  color: var(--sev-medium);
+}
+
+.low {
+  background: color-mix(in srgb, var(--sev-low) 18%, transparent);
+  color: var(--sev-low);
+}
+
+.info {
+  background: color-mix(in srgb, var(--sev-info) 16%, transparent);
+  color: var(--sev-info);
+}

@@ -1,0 +1,37 @@
+{
+  "name": "ai-code-reviewer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AI-powered code change review and investigation system.",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:api": "pnpm --filter @ai-code-reviewer/api dev",
+    "dev:web": "pnpm --filter @ai-code-reviewer/web dev",
+    "build": "pnpm -r build",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck && tsc -p e2e",
+    "test": "pnpm -r test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm format:check && pnpm build",
+    "e2e": "pnpm --filter @ai-code-reviewer/web build && playwright test -c e2e/playwright.config.ts",
+    "e2e:perf": "pnpm --filter @ai-code-reviewer/web build && playwright test -c e2e/playwright.config.ts --grep @perf --workers 1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

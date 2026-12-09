@@ -1,0 +1,25 @@
+.meter {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-3);
+}
+
+.meter > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width var(--t-slow) var(--ease);
+}
+
+.meter[data-level='near'] > span {
+  background: var(--warning);
+}
+
+.meter[data-level='over'] > span {
+  background: var(--danger);
+}

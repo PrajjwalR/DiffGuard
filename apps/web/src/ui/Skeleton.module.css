@@ -1,0 +1,33 @@
+.card {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  animation: rise var(--t-slow) var(--ease) both;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.bar {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--skeleton);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.pill {
+  flex: 0 0 64px;
+  height: 18px;
+  border-radius: 999px;
+}
+
+.short {
+  width: 55%;
+}

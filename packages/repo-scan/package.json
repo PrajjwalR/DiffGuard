@@ -1,0 +1,32 @@
+{
+  "name": "@ai-code-reviewer/repo-scan",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Browser-side discovery of a user-selected project folder: safe filtering, .gitignore, limits, secret flags, import graph, and (./git) read-only Git history. No React, Node, or AI code.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./git": {
+      "source": "./src/git/index.ts",
+      "types": "./dist/git/index.d.ts",
+      "default": "./dist/git/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ai-code-reviewer/shared": "workspace:*",
+    "ignore": "^7.0.17",
+    "isomorphic-git": "^1.45.3"
+  }
+}
