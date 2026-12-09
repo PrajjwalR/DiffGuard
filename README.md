@@ -8,7 +8,7 @@ reason across a whole repository.
 
 **Phases A–3.5 are completed and approved; Phases 4–7 are completed; Phase 8 is in progress** (foundation, comparison, AI review, context-aware
 analysis, premium UI/UX, production cleanup). **Phase 4 (full repository analysis) is
-complete: Stages 4.1–4.3 are approved, and Stages 4.4 (repository mode) and 4.5 (large repositories, cross-browser end-to-end tests) are completed.** All 685 tests, lint,
+complete: Stages 4.1–4.3 are approved, and Stages 4.4 (repository mode) and 4.5 (large repositories, cross-browser end-to-end tests) are completed.** All 697 tests, lint,
 type-check, formatting, and the production build pass.
 
 - **Compare (Phase 1):** paste two versions of a file and get a structured, line-numbered diff.

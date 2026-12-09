@@ -33,14 +33,14 @@ separate phase.
   **Phase 7 (GitHub pull requests, browser-only and read-only) is complete** (2026-12-07).
   **Phase 8 (advanced review intelligence) is in progress:** Stages 8.1 (evaluation) and 8.2 (accuracy: investigate-v2, review prompts v2) are done; see `docs/EVALUATION.md`. Stages 8.3 (multi-file review) and 8.4 (security focus) are done. Further Phase 8 work (dependency impact, more strategies) and live measurement of 8.3/8.4 need the owner's priorities and an AI budget. Real Firefox and Safari folder dialogs remain an owner
   check (`docs/BROWSER_TESTING.md`).
-- **Quality gate (`pnpm check`):** 685 tests passing (shared 109, repo-scan 109, review engine 212, API 129, web 110, review-eval 16); lint, type-check, formatting, and production build all pass with no
+- **Quality gate (`pnpm check`):** 697 tests passing (shared 109, repo-scan 109, review engine 212, API 141, web 110, review-eval 16); lint, type-check, formatting, and production build all pass with no
   warnings.
 
 ## Readiness assessment (2026-12-08, after Stage 8.11)
 
 **Single-machine use: ready.** Compare, AI review (single and multi-file, general and security
 focus), per-finding investigation, related files, project folder mode, local Git, and GitHub
-pull requests all work end to end and are covered by 685 unit tests and 60 end-to-end tests
+pull requests all work end to end and are covered by 697 unit tests and 60 end-to-end tests
 in three engines. The API key stays on the server, the API listens on `127.0.0.1`, nothing is
 sent without a click, secrets are checked in every file that is sent, and every AI claim is
 checked against the code (ADR-052).
@@ -52,7 +52,7 @@ authentication, rate limiting, and a hosting design; the plan is in `docs/RELEAS
 
 | Area          | Gap                                                                                      | Kind                 |
 | ------------- | ---------------------------------------------------------------------------------------- | -------------------- |
-| Quality       | General re-run (19 cases), 5 harder cases, live false-positive investigations unmeasured | Measurement          |
+| Quality       | General re-run (19 cases), 4 harder cases, live false-positive investigations unmeasured | Measurement          |
 | Quality       | Small synthetic set, one free model, no variance measurement                             | Measurement          |
 | Reliability   | Free-tier Gemini is unavailable much of the time; mitigated by one automatic retry       | Provider             |
 | Accessibility | Firefox axe audits blocked by a test-tool crash; manual screen-reader pass not done      | Verification         |
@@ -65,7 +65,7 @@ import scan, more review strategies; no measured need yet.
 **Current phase (since 2026-12-09): final validation and release preparation.** No new
 features without an evidence-based need; only genuine defects are fixed.
 
-**Remaining before 1.0:** the 5 harder cases; the owner's manual pass in Firefox and Safari
+**Remaining before 1.0**: the 4 remaining harder cases; the owner's manual pass in Firefox and Safari
 (folder dialogs, Finder drag and drop, screen reader) with `docs/BROWSER_TESTING.md`. The 19
 general cases and the Phase 8.5 investigations are not yet measured.
 Deployment work starts only when the owner decides the product will be shared.
@@ -425,6 +425,7 @@ review quality improvements.
 | 8.10  | Secret detection for changed code, enforced by the API (ADR-054)                                                                                                       | ✅ Completed                                                                                                |
 | 8.11  | Known-limitations review; accessibility audit of the secret notice; word-highlight contrast fix (ADR-053)                                                              | ✅ Completed                                                                                                |
 | 8.12  | Hardening: Firefox audit crash isolated, best-practice audits (h1, heading order fixed), drop and tablet e2e, dependency patches (ADR-055), runner counts actual calls | ✅ Completed                                                                                                |
+| 9.1   | DNS-rebinding protection: loopback `Host` only (ADR-056)                                                                                                               | ✅ Completed                                                                                                |
 
 **Stage 8.1 delivered:** 15 synthetic cases with known answers, scoring with tests, and a
 runner limited to the Gemini free tier and a call cap. First results (2026-12-07,

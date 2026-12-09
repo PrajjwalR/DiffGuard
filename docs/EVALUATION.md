@@ -254,12 +254,23 @@ One more availability check, 16 minutes later: `hard-stale-response` failed with
 (503), twice as the first request of a session. That is most likely overload, but it could be
 specific to the case, so the next session starts with another case.
 
+### Tenth run, 2026-12-09 05:43 (the 5 harder cases only)
+
+Started with another case, as planned. `hard-pagination-offset`: **found** (high: the offset
+skips the first page; evidence verified). `hard-open-redirect`: **failed: provider
+unavailable (503)**; the run stopped without retrying. A different case failed this time, so
+the earlier `hard-stale-response` failures were most likely overload, not the case.
+
+**Harder set so far: 2/2 bugs found (cache mutation, pagination offset), 0 false positives,
+evidence verified 2/2.** Unmeasured: `hard-open-redirect`, `hard-stale-response`, and both
+harmless refactors (so false alarms on the harder set are untested).
+
 ## Not yet measured
 
-1. The 5 unmeasured harder cases, starting with another case:
-   `--suite hard --only hard-pagination-offset,hard-open-redirect,hard-clean-early-return,hard-clean-parallel-awaits,hard-stale-response`
-   (5 calls; `--only` runs the cases in the order given).
-2. The 19 general cases.
+1. The 4 unmeasured harder cases:
+   `--suite hard --only hard-clean-early-return,hard-clean-parallel-awaits,hard-open-redirect,hard-stale-response`
+   (4 calls; the harmless refactors first, since false alarms are the untested part).
+2. The 19 general cases and the Phase 8.5 investigations.
 3. Investigations of any false positive via `--investigate-from <results file> --investigate fp`.
 
 ## Assessment after Phase 8.5

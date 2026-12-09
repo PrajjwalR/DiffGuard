@@ -9,7 +9,7 @@ authorization first.
 | Requirement        | Status                                                                                                                                              |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Functionality      | Compare, review (single/multi-file, general/security), investigation, related files, folder mode, local Git, GitHub PRs                             |
-| Tests              | 685 unit/integration, 60 end-to-end in Chromium, Firefox, WebKit, performance suite                                                                 |
+| Tests              | 697 unit/integration, 60 end-to-end in Chromium, Firefox, WebKit, performance suite                                                                 |
 | API key protection | Server-side only, never logged or returned; browser never sees it                                                                                   |
 | Network exposure   | API binds to `127.0.0.1`                                                                                                                            |
 | Privacy            | Nothing sent without a click; secret check on every file sent (ADR-038, ADR-054); folder and Git read only in the browser; only the theme is stored |
@@ -17,11 +17,24 @@ authorization first.
 | Dependencies       | `pnpm audit`: no known vulnerabilities (ADR-055)                                                                                                    |
 | Build              | `pnpm check` (lint, type-check, tests, format, production build) passes                                                                             |
 
-**Before calling it 1.0:** the 5 harder evaluation cases (not yet measured, like the 19 general cases
+**Before calling it 1.0**: the 4 remaining harder cases (not yet measured, like the 19 general cases
 and the Phase 8.5 investigations, `docs/EVALUATION.md`); the owner's manual
 browser and screen-reader checks (`docs/BROWSER_TESTING.md`).
 
-## 2. Public or shared release: not ready (deployment blockers)
+## 2. Small development team (a few trusted people): not ready, moderate work
+
+Each developer can already run their own copy (section 1): that works today and needs only
+setup documentation. A **shared** instance additionally needs:
+
+| Need                       | Why                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| Access control             | Anyone who can reach a shared API spends its AI quota (a shared token or proxy auth suffices)      |
+| Rate and spend limits      | One person's loop must not exhaust the team's quota                                                |
+| HTTPS and a host name      | Code travels over the network; the loopback host check (ADR-056) must become the proxy's host rule |
+| A paid or private provider | Free-tier Gemini may use inputs to improve Google's products; team code is usually private         |
+| Operations                 | Logs with request IDs, an owner for keys and upgrades, `pnpm audit` in CI                          |
+
+## 3. Public release for other developers: not ready (deployment blockers)
 
 | Area                | What is needed                                                                                                                                                          | Notes                                                                               |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -36,7 +49,7 @@ browser and screen-reader checks (`docs/BROWSER_TESTING.md`).
 | Deployment config   | Container or service definition, environment validation (in place via `config.ts`), health check (`/api/health`, in place)                                              | None exists                                                                         |
 | Build and release   | CI running `pnpm check`, `pnpm e2e`, `pnpm audit`; versioned releases; changelog                                                                                        | Git remote and CI are the owner's                                                   |
 
-## 3. Recommended order, if the owner decides to share it
+## 4. Recommended order, if the owner decides to share it
 
 1. Hosting decision (same-origin proxy) and HTTPS.
 2. Authentication (smallest scheme that fits the audience) and rate limiting, together.
