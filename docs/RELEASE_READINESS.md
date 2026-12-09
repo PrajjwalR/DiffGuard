@@ -17,8 +17,9 @@ authorization first.
 | Dependencies       | `pnpm audit`: no known vulnerabilities (ADR-055)                                                                                                    |
 | Build              | `pnpm check` (lint, type-check, tests, format, production build) passes                                                                             |
 
-**Before calling it 1.0**: the 4 remaining harder cases (not yet measured, like the 19 general cases
-and the Phase 8.5 investigations, `docs/EVALUATION.md`); the owner's manual
+**Before calling it 1.0**: the harder set is 5 of 6 measured (3/3 found, 0/2 false
+alarms; the 19 general cases and the Phase 8.5
+investigations are not yet measured, `docs/EVALUATION.md`); the owner's manual
 browser and screen-reader checks (`docs/BROWSER_TESTING.md`).
 
 ## 2. Small development team (a few trusted people): not ready, moderate work

@@ -265,11 +265,26 @@ the earlier `hard-stale-response` failures were most likely overload, not the ca
 evidence verified 2/2.** Unmeasured: `hard-open-redirect`, `hard-stale-response`, and both
 harmless refactors (so false alarms on the harder set are untested).
 
+### Eleventh run, 2026-12-09 10:23 (the 4 remaining harder cases)
+
+Harmless refactors first, as planned:
+
+| Case                         | Result                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| `hard-clean-early-return`    | no false alarm                                                            |
+| `hard-clean-parallel-awaits` | no false alarm                                                            |
+| `hard-open-redirect`         | found (high; source and sink named; security category; evidence verified) |
+| `hard-stale-response`        | **failed: provider unavailable (503)**; run stopped                       |
+
+**Harder set (5 of 6 measured): 3/3 bugs found (cache mutation, pagination offset, open
+redirect), 0 false positives, 0/2 harmless refactors with a false alarm, evidence verified
+3/3.** `hard-stale-response` has now failed four times (twice as the first request, twice
+after successful ones). Overload is still the likeliest cause, but a case-specific provider
+error is plausible; it stays unmeasured for now.
+
 ## Not yet measured
 
-1. The 4 unmeasured harder cases:
-   `--suite hard --only hard-clean-early-return,hard-clean-parallel-awaits,hard-open-redirect,hard-stale-response`
-   (4 calls; the harmless refactors first, since false alarms are the untested part).
+1. `hard-stale-response` (it has failed four times with 503).
 2. The 19 general cases and the Phase 8.5 investigations.
 3. Investigations of any false positive via `--investigate-from <results file> --investigate fp`.
 

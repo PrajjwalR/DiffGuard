@@ -50,14 +50,14 @@ authentication, rate limiting, and a hosting design; the plan is in `docs/RELEAS
 
 **Remaining gaps, by area:**
 
-| Area          | Gap                                                                                      | Kind                 |
-| ------------- | ---------------------------------------------------------------------------------------- | -------------------- |
-| Quality       | General re-run (19 cases), 4 harder cases, live false-positive investigations unmeasured | Measurement          |
-| Quality       | Small synthetic set, one free model, no variance measurement                             | Measurement          |
-| Reliability   | Free-tier Gemini is unavailable much of the time; mitigated by one automatic retry       | Provider             |
-| Accessibility | Firefox axe audits blocked by a test-tool crash; manual screen-reader pass not done      | Verification         |
-| Functional    | Folder mode verified live in Chrome only; import scan ignores aliases and path settings  | Verification / scope |
-| Security      | Pattern-based secret detection (cannot find every secret)                                | Accepted limitation  |
+| Area          | Gap                                                                                     | Kind                 |
+| ------------- | --------------------------------------------------------------------------------------- | -------------------- |
+| Quality       | General re-run (19 cases), 1 harder case, live false-positive investigations unmeasured | Measurement          |
+| Quality       | Small synthetic set, one free model, no variance measurement                            | Measurement          |
+| Reliability   | Free-tier Gemini is unavailable much of the time; mitigated by one automatic retry      | Provider             |
+| Accessibility | Firefox axe audits blocked by a test-tool crash; manual screen-reader pass not done     | Verification         |
+| Functional    | Folder mode verified live in Chrome only; import scan ignores aliases and path settings | Verification / scope |
+| Security      | Pattern-based secret detection (cannot find every secret)                               | Accepted limitation  |
 
 **Optional future features (not gaps):** dependency-impact analysis, more languages for the
 import scan, more review strategies; no measured need yet.
@@ -65,7 +65,8 @@ import scan, more review strategies; no measured need yet.
 **Current phase (since 2026-12-09): final validation and release preparation.** No new
 features without an evidence-based need; only genuine defects are fixed.
 
-**Remaining before 1.0**: the 4 remaining harder cases; the owner's manual pass in Firefox and Safari
+**Remaining before 1.0**: the harder set is 5 of 6 measured (3/3 found, 0/2 false
+alarms); the owner's manual pass in Firefox and Safari
 (folder dialogs, Finder drag and drop, screen reader) with `docs/BROWSER_TESTING.md`. The 19
 general cases and the Phase 8.5 investigations are not yet measured.
 Deployment work starts only when the owner decides the product will be shared.
