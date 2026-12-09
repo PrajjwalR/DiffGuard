@@ -1,0 +1,65 @@
+:root {
+  color-scheme: dark light;
+  --bg: #07080c;
+  --text: #ebedf2;
+  --text-2: #b3b9c7;
+  --accent: #aab4fd;
+  --border: #1b2029;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f5f6f8;
+    --text: #111827;
+    --text-2: #454e62;
+    --accent: #4338ca;
+    --border: #e3e6ec;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    16px/1.6 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2.5rem 1rem 4rem;
+}
+
+h1 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 1.75rem;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 2rem 0 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 1.15rem;
+}
+
+.lead,
+li {
+  color: var(--text-2);
+}
+
+li {
+  margin: 0.4rem 0;
+}
+
+strong {
+  color: var(--text);
+}
+
+a {
+  color: var(--accent);
+}

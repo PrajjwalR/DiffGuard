@@ -194,9 +194,34 @@ test('Git history (its worker and libraries) works under the CSP', async ({
   }
 });
 
+test('the privacy page is linked, readable, and within the CSP', async ({ page }) => {
+  const violations = await watchCsp(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /Add your API key$/ }).click();
+  await expect(
+    page.getByRole('dialog').getByRole('link', { name: 'How your code and key are handled' }),
+  ).toHaveAttribute('href', '/privacy.html');
+  await page.keyboard.press('Escape');
+  await compare(page);
+  await expect(page.getByRole('link', { name: 'What is sent, and where' })).toHaveAttribute(
+    'href',
+    '/privacy.html',
+  );
+  await page.goto('/privacy.html');
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy and security' })).toBeVisible();
+  await expect(page.getByText(/stores nothing/)).toBeVisible();
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
+  expect(violations).toEqual([]);
+});
+
 test('the API refuses requests for other host names (DNS rebinding)', async ({ request }) => {
-  const response = await request.get(`${ORIGIN}/api/health`, {
+  const response = await request.post(`${ORIGIN}/api/compare`, {
     headers: { host: 'evil.example:3192' },
+    data: { original: 'a\n', modified: 'b\n' },
   });
   expect(response.status()).toBe(403);
+  // Platform health checks address the container directly; health answers for any host.
+  const health = await request.get(`${ORIGIN}/api/health`, { headers: { host: '10.0.0.5:8080' } });
+  expect(health.status()).toBe(200);
 });

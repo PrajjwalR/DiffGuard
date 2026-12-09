@@ -183,7 +183,10 @@ export function ProviderSettings({
           <p className={styles.intro}>
             Reviews use your own API key, and your provider bills you directly. The key stays in
             this tab&rsquo;s memory: it is never saved, and it is sent only with AI requests, which
-            our server forwards to your provider.
+            our server forwards to your provider.{' '}
+            <a href="/privacy.html" target="_blank" rel="noopener">
+              How your code and key are handled
+            </a>
           </p>
 
           {credentials && (

@@ -40,10 +40,16 @@ These need a real browser and a person:
 
 1. Native folder dialogs and Finder drag and drop of a folder: the checklist below, in Firefox
    and Safari.
-2. A short screen-reader pass with VoiceOver (Safari) or NVDA (Firefox): headings list (one
-   "AI Code Change Reviewer" h1, then steps, findings as h3), the secret notice and its
-   checkbox are read, "Answered on the second attempt" is read, and the review result is
-   announced.
+2. A short screen-reader pass with VoiceOver (Safari) or NVDA (Firefox), about 10 minutes:
+   - the headings list shows one "AI Code Change Reviewer" h1, then the steps, findings as h3;
+   - **AI provider settings** (public mode): the dialog is announced with its title, the key
+     field and "Show key" are named, "The key works: N models available" is read after
+     **Check key**, Esc closes it and focus returns to the button;
+   - the secret notice and its checkbox are read;
+   - "Answered on the second attempt" is read, and the review result is announced.
+3. After deploying (`docs/DEPLOYMENT.md`): one review with your own key on the live site.
+
+Record results (browser, version, date, pass/fail per item) in the Status table above.
 
 ## Test folder
 

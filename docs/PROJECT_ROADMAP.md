@@ -33,14 +33,14 @@ separate phase.
   **Phase 7 (GitHub pull requests, browser-only and read-only) is complete** (2026-12-07).
   **Phase 8 (advanced review intelligence) is in progress:** Stages 8.1 (evaluation) and 8.2 (accuracy: investigate-v2, review prompts v2) are done; see `docs/EVALUATION.md`. Stages 8.3 (multi-file review) and 8.4 (security focus) are done. Further Phase 8 work (dependency impact, more strategies) and live measurement of 8.3/8.4 need the owner's priorities and an AI budget. Real Firefox and Safari folder dialogs remain an owner
   check (`docs/BROWSER_TESTING.md`).
-- **Quality gate (`pnpm check`):** 697 tests passing (shared 109, repo-scan 109, review engine 212, API 141, web 110, review-eval 16); lint, type-check, formatting, and production build all pass with no
+- **Quality gate (`pnpm check`):** 739 tests passing (shared 109, repo-scan 109, review engine 212, API 175, web 118, review-eval 16); lint, type-check, formatting, and production build all pass with no
   warnings.
 
 ## Readiness assessment (2026-12-08, after Stage 8.11)
 
 **Single-machine use: ready.** Compare, AI review (single and multi-file, general and security
 focus), per-finding investigation, related files, project folder mode, local Git, and GitHub
-pull requests all work end to end and are covered by 697 unit tests and 60 end-to-end tests
+pull requests all work end to end and are covered by 739 unit tests and 60 end-to-end tests
 in three engines. The API key stays on the server, the API listens on `127.0.0.1`, nothing is
 sent without a click, secrets are checked in every file that is sent, and every AI claim is
 checked against the code (ADR-052).
@@ -76,13 +76,12 @@ Deployment work starts only when the owner decides the product will be shared.
 Reviewed 2026-12-08. The first two items block any shared or public deployment; the rest are
 accepted limitations of the single-machine product.
 
-### Deployment blockers (not started; need the owner's authorization)
+### Deployment (owner)
 
-- **No authentication and no rate limiting.** Anyone who can reach the API can run reviews
-  and spend the configured AI quota. The API binds to `127.0.0.1` by default; do not expose
-  it until both exist.
-- **Production hosting is undecided** (same-origin reverse proxy vs. separate origins; see the
-  open question in `DECISIONS.md`). No deployment configuration exists.
+- **Not deployed yet.** The public BYOK architecture is implemented and tested (Phase 10;
+  `docs/RELEASE_READINESS.md`). Choosing a host and a domain, deploying, the smoke test, and one
+  review with a real key are the owner's steps (`docs/DEPLOYMENT.md`).
+- **Abuse limits are per instance** (in memory); several instances need limits at the proxy.
 
 ### Review quality
 
@@ -92,7 +91,7 @@ accepted limitations of the single-machine product.
   investigations of false positives are still unmeasured; run-to-run variance is unknown.
 - **Only Gemini's free tier has been measured.** It is often unavailable ("high demand");
   the server retries once automatically (ADR-019) and the UI offers Retry. Google may use
-  free-tier inputs to improve its products: review non-sensitive code with it.
+  free-tier inputs to improve its products; the privacy page says so.
 
 ### Input limits (deliberate, owner-approved)
 
@@ -427,6 +426,10 @@ review quality improvements.
 | 8.11  | Known-limitations review; accessibility audit of the secret notice; word-highlight contrast fix (ADR-053)                                                              | ✅ Completed                                                                                                |
 | 8.12  | Hardening: Firefox audit crash isolated, best-practice audits (h1, heading order fixed), drop and tablet e2e, dependency patches (ADR-055), runner counts actual calls | ✅ Completed                                                                                                |
 | 9.1   | DNS-rebinding protection: loopback `Host` only (ADR-056)                                                                                                               | ✅ Completed                                                                                                |
+| 10.1  | Bring Your Own Key in the API (`AI_KEY_SOURCE=user`, key check, ADR-057)                                                                                               | ✅ Completed                                                                                                |
+| 10.2  | Bring Your Own Key settings in the web app (memory only)                                                                                                               | ✅ Completed                                                                                                |
+| 10.3  | One-origin hosting: static app, strict CSP, security headers, abuse limits (ADR-058)                                                                                   | ✅ Completed                                                                                                |
+| 10.4  | Dockerfile, deployment guide, smoke test, privacy page                                                                                                                 | ✅ Completed (deployment itself: owner)                                                                     |
 
 **Stage 8.1 delivered:** 15 synthetic cases with known answers, scoring with tests, and a
 runner limited to the Gemini free tier and a call cap. First results (2026-12-07,

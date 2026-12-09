@@ -22,7 +22,10 @@ export function hostnameOf(host: string | undefined): string {
 export function registerHostCheck(app: FastifyInstance, extraHosts: readonly string[] = []): void {
   const allowed = new Set([...LOOPBACK_HOSTS, ...extraHosts.map((host) => hostnameOf(host))]);
   app.addHook('onRequest', (request, _reply, done) => {
-    if (allowed.has(hostnameOf(request.headers.host))) {
+    // Platform health checks address the container directly; health has no side effects and
+    // reveals only the provider and model names, so it answers for any host.
+    const isHealthCheck = request.method === 'GET' && request.url === '/api/health';
+    if (isHealthCheck || allowed.has(hostnameOf(request.headers.host))) {
       done();
       return;
     }

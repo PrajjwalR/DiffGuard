@@ -8,7 +8,7 @@ Decision rationale lives in [DECISIONS.md](./DECISIONS.md).
 
 ---
 
-## Current architecture (Phase 8 in progress)
+## Current architecture (Phase 10: public release with Bring Your Own Key)
 
 ```
 ┌──────────────────────────┐      /api/*       ┌─────────────────────────────────┐
@@ -492,7 +492,7 @@ Design language, tokens, components, and rules: see the `frontend-design-system`
 - **No live AI calls in tests.** The engine uses in-memory fake providers, routes inject a fake
   `AiProvider`, and the Anthropic adapter is tested with the real SDK over a fake `fetch`.
 - `pnpm check` = lint + typecheck + test + format check + build (ADR-021). After Stage 8.5:
-  697 tests (shared 109, repo-scan 109, review engine 212, API 141, web 110, review-eval 16), all checks passing
+  739 tests (shared 109, repo-scan 109, review engine 212, API 175, web 118, review-eval 16), all checks passing
   with no warnings. The scan worker is a separate ≈ 132 kB chunk loaded only when a folder is
   scanned.
 - **End-to-end (`pnpm e2e`, ADR-044):** Playwright runs `e2e/*.spec.ts` in Chromium, Firefox,
@@ -505,25 +505,48 @@ Design language, tokens, components, and rules: see the `frontend-design-system`
   Lazily loaded syntax grammars are exempt from the size warning; the C++ grammar is ≈ 780 kB
   but is only fetched for C++ files.
 
-### Known limitations and production readiness
+### Public hosting and Bring Your Own Key (Phase 10, ADR-057, ADR-058)
 
-Not built, and required before any public or shared deployment (details in
-`docs/PROJECT_ROADMAP.md`):
+```
+Browser (key in tab memory) ──HTTPS──▶ one container ──HTTPS──▶ user's provider (user's key)
+   GET /            static web app (`@fastify/static`, CSP, security headers)
+   /api/*           Fastify API: host allowlist → abuse limits → routes
+```
 
-- **No authentication and no rate limiting.** The API is safe only on a trusted machine
-  (binds to `127.0.0.1` by default).
-- **No production hosting design** (open question below; no deployment configuration).
-- **Review quality is unmeasured** (no evaluation dataset yet).
-- **Large inputs:** one changed file per review (60k chars / 2k lines per version), related
-  files capped at 20 / 50k each / 150k total, highlighting off above 3,000 lines, expanded
-  unchanged regions render in full, word-level marks skipped for lines over 1,000 characters.
+- **Key source:** `AI_KEY_SOURCE=server` (default, local: the key in `.env`) or `user`. In user
+  mode `apps/api/src/providers/user-keys.ts` reads `x-ai-provider`, `x-ai-api-key`, and
+  `x-ai-model` from each AI request, validates their format, and builds a provider for that
+  request only (`ProviderResolver`). `POST /api/provider/check` lists the models a key can use
+  (`providers/models.ts`). The server refuses to start in user mode with a server key set.
+- **Browser:** `apps/web/src/byok/key-store.ts` keeps the key in memory (never storage, cookies,
+  or URLs); `api/client.ts` attaches it to `/api/review`, `/api/investigate`, and the key check
+  only. `components/byok/ProviderSettings.tsx` is the settings dialog; the top bar opens it.
+- **Request pipeline (`apps/api/src/app.ts`):** error handling → host check (ADR-056,
+  `ALLOWED_HOSTS`; `GET /api/health` answers any host) → abuse limits (`abuse-limits.ts`: per-IP
+  windows, stricter for AI routes, a cap on AI calls in flight) → security headers and
+  `no-store` for `/api/*` (`hosting.ts`) → static web app (`WEB_DIST_DIR`) → routes.
+- **CSP:** built at start-up from the built `index.html` (the theme script by hash). The web
+  build never inlines fonts, and Zod runs `jitless` (`apps/web/src/zod-config.ts`), so no
+  `unsafe-*` source is needed.
+- **Logs:** pino JSON; request lines carry method, URL, host, client IP, status, time; the key
+  header is redacted; route logs carry counts only.
+- **Deployment:** `Dockerfile` (multi-stage, non-root, health check), `docs/DEPLOYMENT.md`,
+  `scripts/smoke-test.mjs`. Stateless: no database or disk writes.
+
+### Known limitations
+
+Details in `docs/PROJECT_ROADMAP.md` and `docs/RELEASE_READINESS.md`:
+
+- **Not deployed.** Abuse limits are per instance (in memory).
+- **Review quality** is measured on a small synthetic set with one free model.
+- **Large inputs:** up to 5 changed files per review (60k chars / 2k lines per version, 270k
+  total), related files capped at 20 / 50k each / 150k total, highlighting off above 3,000
+  lines, expanded unchanged regions render in full, word-level marks skipped for lines over
+  1,000 characters.
 - **Secret detection is pattern-based** and cannot find every secret.
 - **Browser support for project folders:** the picker API exists only in Chromium browsers;
-  Firefox and Safari use the folder input, which lists every file (including `node_modules`)
-  before filtering and is slower on large folders; Chrome's folder input shows an "upload"
-  prompt although nothing is uploaded. Only Chrome has been verified live
-  (`docs/BROWSER_TESTING.md`). Symlink behaviour depends on the browser; the depth limit stops
-  loops.
+  Firefox and Safari use the folder input, which lists every file before filtering. Only Chrome
+  has been verified live (`docs/BROWSER_TESTING.md`).
 
 ---
 
@@ -532,14 +555,10 @@ Not built, and required before any public or shared deployment (details in
 ### Additional AI providers
 
 Anthropic and Gemini are implemented. Another provider means one adapter in
-`apps/api/src/providers/` plus an `AI_PROVIDER` value (see the `ai-review-engine` skill).
-
-### Multi-file changes
-
-Phase 3 supplies related files as **context**; the change itself is still one file. Reviewing
-changes across several files (and Git-based input, Phase 6) is expected to reuse `computeDiff`
-per file and `prepareContext` for the rest.
+`apps/api/src/providers/`, an entry in `USER_PROVIDERS` (`packages/shared/src/provider.ts`),
+and its model listing in `providers/models.ts`; only when users ask for it.
 
 ### Persistence
 
-PostgreSQL is planned for a later phase. No database code or configuration exists today.
+None planned. Bring Your Own Key and a stateless server need no database; storing users' code
+or keys is deliberately avoided (ADR-057, ADR-058).

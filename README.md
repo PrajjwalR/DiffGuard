@@ -6,11 +6,15 @@ reason across a whole repository.
 
 ## Status
 
-**Phases A–3.5 are completed and approved; Phases 4–7 are completed; Phase 8 is in progress** (foundation, comparison, AI review, context-aware
-analysis, premium UI/UX, production cleanup). **Phase 4 (full repository analysis) is
-complete: Stages 4.1–4.3 are approved, and Stages 4.4 (repository mode) and 4.5 (large repositories, cross-browser end-to-end tests) are completed.** All 697 tests, lint,
-type-check, formatting, and the production build pass.
+**Phases 1–9 are complete; Phase 10 (public release with Bring Your Own Key) is implemented and
+tested, and waits for hosting and a domain** (`docs/DEPLOYMENT.md`, `docs/RELEASE_READINESS.md`).
+The quality gate (lint, type-check, all unit and integration tests, formatting, production
+build) and the end-to-end suite in Chromium, Firefox, and WebKit pass.
 
+- **Bring Your Own Key (Phase 10):** on a public deployment, each user adds their own Gemini or
+  Anthropic key in **AI provider settings**, checks it (free), and picks a model. The key stays
+  in the tab's memory, travels only with AI requests, and is never stored or logged; users pay
+  their provider directly. See the in-app **privacy page** (`/privacy.html`).
 - **Compare (Phase 1):** paste two versions of a file and get a structured, line-numbered diff.
 - **AI review (Phase 2):** click **Review with AI** to get a bug-focused, evidence-based review of
   the change, with severity, location, evidence, impact, and fix direction for each finding.
@@ -61,20 +65,18 @@ See [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md).
 
 ## Known limitations
 
-Read before sharing or deploying this app:
-
-- **No authentication and no rate limiting.** Anyone who can reach the API can run reviews on
-  your AI account. Keep it on `127.0.0.1` (the default) and do not expose it publicly.
-- **Production hosting is not decided** and there is no deployment configuration.
-- **Review quality has not been measured** against an evaluation dataset.
-- **Large inputs are limited:** one changed file per review (60,000 characters / 2,000 lines per
-  version), related files up to 20 files / 150,000 characters, and syntax highlighting is
-  skipped above 3,000 lines.
+- **Not deployed yet.** Everything for a public deployment is built and tested (one container,
+  BYOK, strict CSP, rate limits); a host and a domain are the remaining steps
+  (`docs/DEPLOYMENT.md`).
+- **Review quality is measured on a small synthetic set with one free model**
+  (`docs/EVALUATION.md`); findings are assessments to verify.
+- **Input limits:** up to 5 changed files per review (60,000 characters / 2,000 lines per
+  version, 270,000 in total), related files up to 20 files / 150,000 characters; syntax
+  highlighting is skipped above 3,000 lines.
 - **Secret detection is pattern-based.** It catches common credential formats only and cannot
   find every secret. Check files before sending them.
-- **Project folders:** verified live in Chrome only. Firefox and Safari use a fallback that
-  lists every file first (slower on large folders); see
-  [docs/BROWSER_TESTING.md](docs/BROWSER_TESTING.md).
+- **Project folders:** verified live in Chrome only; Firefox and Safari use a fallback and need
+  a manual check ([docs/BROWSER_TESTING.md](docs/BROWSER_TESTING.md)).
 
 See [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md) for the full list.
 
@@ -159,8 +161,15 @@ pnpm --filter @ai-code-reviewer/api start   # runs apps/api/dist/server.js
 
 ## AI review setup
 
-AI review needs an API key for the selected provider **on the server only**. It is never sent
-to the browser. Two providers exist: `anthropic` (default) and `gemini` (Google; has a free tier,
+There are two key modes (`AI_KEY_SOURCE`, ADR-057):
+
+- **`user` (public deployments):** every user brings their own key in the app; the server holds
+  no key and refuses to start with one. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **`server` (default, local use):** one key in `apps/api/.env` pays for every review, as
+  described below.
+
+In server mode, AI review needs an API key for the selected provider **on the server only**. It
+is never sent to the browser. Two providers exist: `anthropic` (default) and `gemini` (Google; has a free tier,
 handy for testing, but Google may use free-tier data to improve its products).
 Without one, everything else works and `POST /api/review` returns `503 AI_REVIEW_NOT_CONFIGURED`.
 
@@ -335,3 +344,5 @@ a fake `fetch`, so you can run the full suite without an API key.
 - [Browser testing checklist](docs/BROWSER_TESTING.md)
 - [Evaluation results](docs/EVALUATION.md)
 - [Release readiness](docs/RELEASE_READINESS.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Privacy (in-app page source)](apps/web/public/privacy.html)

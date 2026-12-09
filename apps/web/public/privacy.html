@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Privacy and security · AI Code Change Reviewer</title>
+    <link rel="stylesheet" href="/privacy.css" />
+  </head>
+  <body>
+    <main>
+      <p><a href="/">← Back to the reviewer</a></p>
+      <h1>Privacy and security</h1>
+      <p class="lead">
+        AI Code Change Reviewer sends the code you choose to the AI provider you choose, with your
+        own API key. This page says exactly what goes where and what is kept.
+      </p>
+
+      <h2>Your API key</h2>
+      <ul>
+        <li>
+          You bring your own Gemini or Anthropic key, and your provider bills you directly. We never
+          pay for, see a bill for, or share your AI usage.
+        </li>
+        <li>
+          The key is kept in this browser tab's memory only. It is never saved in your browser (no
+          local or session storage, cookies, or databases), and reloading the page or closing the
+          tab forgets it. <strong>Remove key</strong> in AI provider settings forgets it at once.
+        </li>
+        <li>
+          It is sent, over HTTPS, only with AI requests (checking the key, reviewing, investigating
+          a finding). Our server uses it for that one request to call your provider, then discards
+          it. It is never stored, logged, or shown back.
+        </li>
+        <li>
+          Checking a key lists the models it can use; that costs nothing with Gemini or Anthropic.
+        </li>
+      </ul>
+
+      <h2>What leaves your computer</h2>
+      <ul>
+        <li>
+          <strong>Comparing</strong> sends both versions of the code to our server to compute the
+          diff. No AI is involved.
+        </li>
+        <li>
+          <strong>Reviewing</strong> sends both versions of the changed files, any related files you
+          added, and (in project folder mode) the list of related file paths to our server, which
+          forwards them in a prompt to your AI provider.
+        </li>
+        <li>
+          <strong>Investigating</strong> a finding sends the same code again plus that finding.
+        </li>
+        <li>
+          Nothing is sent until you click. Project folders, Git history, and files you did not add
+          are read in your browser only. Common credential formats are detected before anything is
+          sent; a recognizable key blocks the file. Detection cannot find every secret, so check
+          files before sending them.
+        </li>
+        <li>
+          GitHub pull requests are loaded by your browser directly from GitHub. An optional GitHub
+          token stays in your browser and goes only to GitHub.
+        </li>
+      </ul>
+
+      <h2>What is kept</h2>
+      <ul>
+        <li>
+          <strong>Our server stores nothing:</strong> no accounts, no database, no copies of code,
+          findings, or keys. API responses are marked never to be cached.
+        </li>
+        <li>
+          <strong>Server logs</strong> record each request's method, path, host, client IP address,
+          status, and duration, and for reviews only counts and timings. They never contain code,
+          findings, model output, or keys. The operator of this site sets how long logs are kept.
+        </li>
+        <li>For rate limiting, your IP address is counted in memory for up to one minute.</li>
+        <li><strong>Your browser</strong> stores only your light or dark theme choice.</li>
+        <li>
+          <strong>Your AI provider</strong> handles your code under its own terms. Google may use
+          Gemini free-tier inputs to improve its products; for private code, use a paid tier or
+          Anthropic.
+        </li>
+      </ul>
+
+      <h2>Security protections</h2>
+      <ul>
+        <li>
+          HTTPS, a strict Content Security Policy, no third-party scripts, fonts, or trackers.
+        </li>
+        <li>Submitted code is treated as data: it is never run.</li>
+        <li>
+          Requests addressed to other host names are refused (DNS-rebinding protection), and
+          requests are rate limited per network.
+        </li>
+        <li>
+          Every AI finding is checked against your code; quotes that cannot be matched are labelled.
+        </li>
+      </ul>
+
+      <h2>Limitations</h2>
+      <ul>
+        <li>
+          Your code and key pass through our server in memory to reach your provider, so you trust
+          this server while a request runs, as you trust any web service you send code to.
+        </li>
+        <li>Secret detection recognizes common formats only.</li>
+        <li>AI findings can be wrong. Verify them before acting.</li>
+      </ul>
+    </main>
+  </body>
+</html>

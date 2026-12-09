@@ -143,6 +143,7 @@
   color: var(--text-2);
 }
 
+.intro a,
 .help a {
   color: var(--accent-text);
 }

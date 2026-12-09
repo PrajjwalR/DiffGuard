@@ -440,3 +440,8 @@
   align-items: center;
   gap: var(--s-2) var(--s-3);
 }
+
+.disclaimerLink {
+  color: var(--accent-text);
+  white-space: nowrap;
+}

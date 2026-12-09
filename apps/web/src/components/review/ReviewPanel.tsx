@@ -794,7 +794,12 @@ export function ReviewPanel(props: ReviewPanelProps) {
       </header>
 
       <div className={styles.body}>
-        <p className={styles.disclaimer}>{DISCLAIMER}</p>
+        <p className={styles.disclaimer}>
+          {DISCLAIMER}{' '}
+          <a href="/privacy.html" target="_blank" rel="noopener" className={styles.disclaimerLink}>
+            What is sent, and where
+          </a>
+        </p>
         {state.status !== 'loading' && hasChanges && (
           <div className={styles.focus}>
             <SegmentedControl
