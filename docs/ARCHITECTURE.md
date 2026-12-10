@@ -522,22 +522,42 @@ Browser (key in tab memory) ──HTTPS──▶ one container ──HTTPS──
   or URLs); `api/client.ts` attaches it to `/api/review`, `/api/investigate`, and the key check
   only. `components/byok/ProviderSettings.tsx` is the settings dialog; the top bar opens it.
 - **Request pipeline (`apps/api/src/app.ts`):** error handling → host check (ADR-056,
-  `ALLOWED_HOSTS`; `GET /api/health` answers any host) → abuse limits (`abuse-limits.ts`: per-IP
-  windows, stricter for AI routes, a cap on AI calls in flight) → security headers and
-  `no-store` for `/api/*` (`hosting.ts`) → static web app (`WEB_DIST_DIR`) → routes.
-- **CSP:** built at start-up from the built `index.html` (the theme script by hash). The web
+  `ALLOWED_HOSTS`; `GET /api/health` answers any host; off on Vercel) → per-IP flood guard
+  (`abuse-limits.ts`) → Firebase ID token check (`auth.ts`, ADR-060; sets `request.user`) →
+  per-user AI limits per minute and day plus a cap on AI calls in flight (ADR-061, store in
+  `rate-limit-store.ts`) → security headers and `no-store` for `/api/*` (`hosting.ts`) →
+  static web app and client-side pages (`WEB_DIST_DIR`) → routes.
+- **CSP:** built from the built `index.html` (the theme script by hash), at start-up or, on
+  Vercel, at build time; with accounts it adds the Firebase sign-in sources (ADR-060). The web
   build never inlines fonts, and Zod runs `jitless` (`apps/web/src/zod-config.ts`), so no
   `unsafe-*` source is needed.
 - **Logs:** pino JSON; request lines carry method, URL, host, client IP, status, time; the key
   header is redacted; route logs carry counts only.
-- **Deployment:** `Dockerfile` (multi-stage, non-root, health check), `docs/DEPLOYMENT.md`,
-  `scripts/smoke-test.mjs`. Stateless: no database or disk writes.
+- **Deployment:** Vercel through the Build Output API (ADR-062): `vercel.json`,
+  `scripts/vercel-build.mjs` (static app, one bundled function from `apps/api/src/vercel.ts`,
+  routes and headers), `scripts/vercel-preview.mjs`, `scripts/smoke-test.mjs`,
+  `docs/DEPLOYMENT.md`. Stateless: no database or disk writes. The `Dockerfile` remains as a
+  no-accounts self-hosting reference.
+
+### Accounts (Phase 11, ADR-059 to ADR-061)
+
+- **Pages:** `apps/web/src/Root.tsx` (eager: landing page `pages/Landing.tsx`, not-found) and
+  the lazy `AuthedRoutes.tsx` (account pages in `pages/AuthPages.tsx`, the `/app` guard, the
+  lazy reviewer). `router.tsx` is a small History API router.
+- **Auth:** `auth/AuthProvider.tsx` loads `auth/firebase-service.ts` (Firebase client SDK, a
+  separate chunk) behind the `AuthService` interface (`auth/types.ts`); `auth/config.ts` reads
+  `VITE_FIREBASE_*` (none: local mode). The provider gives `api/client.ts` a token source, so
+  every API call carries `Authorization: Bearer <ID token>`.
+- **Account menu:** `components/account/` (log out, delete account with re-authentication).
+- **API:** `apps/api/src/auth.ts` verifies tokens (`jose`, Google's public keys; emulator mode
+  for tests); `runtime.ts` builds the verifier and rate-limit store from configuration for
+  both entry points (`server.ts`, `vercel.ts`).
 
 ### Known limitations
 
 Details in `docs/PROJECT_ROADMAP.md` and `docs/RELEASE_READINESS.md`:
 
-- **Not deployed.** Abuse limits are per instance (in memory).
+- **Not deployed.** Without the optional Upstash store, rate limits are per instance.
 - **Review quality** is measured on a small synthetic set with one free model.
 - **Large inputs:** up to 5 changed files per review (60k chars / 2k lines per version, 270k
   total), related files capped at 20 / 50k each / 150k total, highlighting off above 3,000
@@ -560,5 +580,6 @@ and its model listing in `providers/models.ts`; only when users ask for it.
 
 ### Persistence
 
-None planned. Bring Your Own Key and a stateless server need no database; storing users' code
-or keys is deliberately avoided (ADR-057, ADR-058).
+None planned. Bring Your Own Key and a stateless server need no database; accounts live in
+Firebase Authentication; storing users' code or keys is deliberately avoided (ADR-057 to
+ADR-060). The only optional state is rate-limit counters (ADR-061).

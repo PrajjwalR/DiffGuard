@@ -226,7 +226,8 @@ test('the privacy page is linked, readable, and within the CSP', async ({ page }
   );
   await page.goto('/privacy.html');
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy and security' })).toBeVisible();
-  await expect(page.getByText(/stores nothing/)).toBeVisible();
+  await expect(page.getByText(/stores no user data/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(results.violations.map((v) => v.id)).toEqual([]);
   expect(violations).toEqual([]);

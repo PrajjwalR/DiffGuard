@@ -9,12 +9,42 @@
   </head>
   <body>
     <main>
-      <p><a href="/">← Back to the reviewer</a></p>
+      <p><a href="/">← Back to DiffGuard</a></p>
       <h1>Privacy and security</h1>
       <p class="lead">
-        AI Code Change Reviewer sends the code you choose to the AI provider you choose, with your
-        own API key. This page says exactly what goes where and what is kept.
+        DiffGuard sends the code you choose to the AI provider you choose, with your own API key.
+        You sign in with an account that holds only your email and sign-in method. This page says
+        exactly what goes where and what is kept.
       </p>
+
+      <h2>Your account</h2>
+      <ul>
+        <li>
+          Accounts use <strong>Firebase Authentication</strong>, a Google service. Firebase keeps
+          your email address, your password (stored by Firebase in hashed form, never by us) or the
+          link to your Google account, whether your email is verified, and when the account was
+          created and last used. Google processes this under the
+          <a href="https://firebase.google.com/support/privacy">Firebase privacy terms</a>.
+        </li>
+        <li>
+          Firebase sends the verification and password-reset emails. We send no other email and
+          never share your address.
+        </li>
+        <li>
+          Your browser keeps your sign-in session (Firebase's session data in this browser's
+          storage) until you log out. Logging out also forgets your AI key.
+        </li>
+        <li>
+          With every request, the browser sends a short-lived sign-in token. Our server checks it
+          and learns only your account ID and whether your email is verified; it does not store it.
+          No code, review, finding, or key is ever linked to your account.
+        </li>
+        <li>
+          <strong>Delete account</strong> (account menu in the app) removes your account from
+          Firebase after you confirm your password or Google sign-in. There is nothing else to
+          delete. A sign-in token already issued expires within an hour.
+        </li>
+      </ul>
 
       <h2>Your API key</h2>
       <ul>
@@ -66,16 +96,28 @@
       <h2>What is kept</h2>
       <ul>
         <li>
-          <strong>Our server stores nothing:</strong> no accounts, no database, no copies of code,
-          findings, or keys. API responses are marked never to be cached.
+          <strong>Our server stores no user data:</strong> no database, no copies of code, findings,
+          or keys. Accounts live in Firebase only. API responses are marked never to be cached.
         </li>
         <li>
           <strong>Server logs</strong> record each request's method, path, host, client IP address,
           status, and duration, and for reviews only counts and timings. They never contain code,
           findings, model output, or keys. The operator of this site sets how long logs are kept.
         </li>
-        <li>For rate limiting, your IP address is counted in memory for up to one minute.</li>
-        <li><strong>Your browser</strong> stores only your light or dark theme choice.</li>
+        <li>
+          For rate limiting, your IP address is counted in memory for up to one minute, and your AI
+          requests are counted under a one-way hash of your account ID for up to one day. If the
+          operator enables a shared rate-limit store (Upstash Redis), those counters (the hash and a
+          number, nothing else) are kept there for the same time.
+        </li>
+        <li>
+          The hosting platform (Vercel) keeps its own request logs (address, path, status, time)
+          under its terms.
+        </li>
+        <li>
+          <strong>Your browser</strong> stores your light or dark theme choice and your sign-in
+          session.
+        </li>
         <li>
           <strong>Your AI provider</strong> handles your code under its own terms. Google may use
           Gemini free-tier inputs to improve its products; for private code, use a paid tier or
@@ -90,9 +132,11 @@
         </li>
         <li>Submitted code is treated as data: it is never run.</li>
         <li>
-          Requests addressed to other host names are refused (DNS-rebinding protection), and
-          requests are rate limited per network.
+          Every API request needs a signed-in account with a verified email; the server checks the
+          token's signature with Google's public keys and never trusts an account ID sent by the
+          browser.
         </li>
+        <li>Requests are rate limited per network and AI requests per account.</li>
         <li>
           Every AI finding is checked against your code; quotes that cannot be matched are labelled.
         </li>

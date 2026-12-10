@@ -20,6 +20,8 @@ Especially relevant reports include:
 
 - a user's API key or code being stored, logged, cached, or sent anywhere other than the
   provider the user chose (see [docs/PRIVACY.md](docs/PRIVACY.md));
+- reaching a protected API route without a valid Firebase ID token, acting as another user, or
+  getting around email verification;
 - bypasses of the Content Security Policy, the host allowlist (DNS-rebinding protection), or the
   rate limits;
 - the server reading files or making requests it should not;
@@ -32,5 +34,6 @@ providers themselves.
 ## For operators
 
 If you host DiffGuard, follow the security checklist in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md):
-HTTPS only, `ALLOWED_HOSTS` set, `TRUST_PROXY` only behind a proxy, and no server AI keys in
-Bring Your Own Key mode.
+accounts on (Firebase project ID set), HTTPS only, no server AI keys in Bring Your Own Key mode,
+no Auth Emulator settings in production, and, when self-hosting, `ALLOWED_HOSTS` set and
+`TRUST_PROXY` only behind a proxy.

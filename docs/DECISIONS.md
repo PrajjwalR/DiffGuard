@@ -886,11 +886,135 @@ else was considered. Superseded decisions stay in the log with their status upda
     cap on AI calls in flight (`MAX_CONCURRENT_AI`, default 8, freed when a client disconnects),
     `429`/`503` with `Retry-After`, bounded memory, a whole-request timeout (AI budget + 60 s),
     and the existing body caps. In memory, because one instance is the intended deployment.
-- **Why no accounts:** with Bring Your Own Key (ADR-057) nobody can spend our AI budget; what a
-  stranger can spend is CPU and bandwidth, which these limits bound. Accounts would add stored
-  personal data and a database for no protection the limits do not already give.
+- **Why no accounts (superseded by ADR-059 and ADR-060):** with Bring Your Own Key (ADR-057)
+  nobody can spend our AI budget; what a stranger can spend is CPU and bandwidth, which these
+  limits bound. Accounts would add stored personal data and a database for no protection the
+  limits do not already give. The owner later chose accounts for the public release; they live
+  in Firebase, so DiffGuard still stores no personal data or database.
 - **Consequences:** More than one instance needs a shared limiter (for example at the proxy or
   a Redis store) — documented in `docs/DEPLOYMENT.md`. Users behind one NAT share a limit.
+  Serverless hosting (ADR-062) changed this: see ADR-061. COOP is now
+  `same-origin-allow-popups` for Google sign-in (ADR-060).
+
+## ADR-059: Public landing page, accounts in the browser, local mode (Phase 11.1)
+
+- **Date:** 2026-12-10 · **Status:** Accepted (owner decisions: product name DiffGuard, Vercel
+  on a `vercel.app` domain, Firebase Authentication, a public landing page and a protected app)
+- **Decision:**
+  - **Pages:** `/` is a public landing page; the reviewer moves to `/app`; `/login`, `/signup`,
+    `/reset-password`, and `/verify-email` are account pages. A 60-line History API router
+    (`apps/web/src/router.tsx`) replaces a routing library for five fixed paths. The list of
+    client-side paths is shared (`WEB_APP_PATHS`) so hosts serve the app for them.
+  - **Lazy loading:** the landing page is the only eager code. Account pages, the Firebase SDK
+    (about 100 kB), and the reviewer are separate chunks, so the public page stays light.
+  - **Firebase client SDK only** behind an `AuthService` interface (`auth/types.ts`), with a
+    fake for tests. Email and password with verification, Google by pop-up (redirect sign-in
+    breaks on browsers that partition third-party storage when the auth domain differs from
+    the site), password reset, log out, and account deletion after re-authentication
+    (password, or Google again). `/app` needs a verified email; the guard is for navigation
+    only, the API enforces it (ADR-060). "next" redirects accept same-site paths only.
+  - **Privacy in the browser:** logging out and deleting the account clear the in-memory AI key.
+    Firebase keeps its session in the browser's storage (the SDK's default persistence).
+  - **Local mode:** without `VITE_FIREBASE_*`, there are no accounts and `/app` opens directly,
+    so local development, the existing tests, and the evaluation runner work unchanged. A
+    partial configuration is an error, not local mode.
+  - **Product name:** `brand.tsx` now says DiffGuard (the working name is retired); package
+    names keep the `@ai-code-reviewer/*` scope.
+- **Consequences:** The reviewer's code is unchanged apart from an account slot in the top bar.
+  A user who never signs up can still read the landing and privacy pages.
+
+## ADR-060: The API verifies Firebase ID tokens itself, with `jose` (Phase 11.2)
+
+- **Date:** 2026-12-10 · **Status:** Accepted
+- **Options considered:**
+  - _`firebase-admin` `verifyIdToken`._ Works with only a project ID, but it is a large
+    dependency (Google Cloud clients) for one function, and revocation checks need a service
+    account anyway.
+  - _Chosen: `jose` (MIT, no dependencies)._ Firebase documents the checks: RS256 signature
+    against Google's public keys
+    (`https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com`,
+    cached and rotated by `jose`), issuer `https://securetoken.google.com/<project>`, audience
+    `<project>`, expiry, issued-at, a non-empty `sub` of at most 128 characters (the user ID), and
+    `auth_time` not in the future; 30 s clock tolerance.
+- **Decision:**
+  - Every `/api/*` route except `GET /api/health` needs `Authorization: Bearer <ID token>`,
+    unknown API paths included. Missing: `401 AUTH_REQUIRED`; invalid or expired:
+    `401 INVALID_TOKEN`; unverified email: `403 EMAIL_NOT_VERIFIED`. The browser retries once
+    with a fresh token on the last two.
+  - The user ID is `request.user.uid`, taken from the verified token only; nothing the browser
+    sends (headers, bodies) can set it. The server stores nothing per user, so there is no
+    other user's data to reach; the ID is used only for rate limits (ADR-061).
+  - Tokens are credentials: the `Authorization` header is redacted from logs, verification
+    failures are logged at debug level without the token, and responses never echo it.
+  - **Emulator:** with `FIREBASE_AUTH_EMULATOR_HOST`, unsigned emulator tokens are accepted
+    (every claim except the signature is still checked). Refused on Vercel and requires a
+    project ID. The CSP then also allows the emulator, which must be on this machine.
+  - **CSP for Firebase:** `script-src https://apis.google.com` (the pop-up helper),
+    `connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com`,
+    `frame-src` the auth domain; COOP `same-origin-allow-popups`.
+  - **No accounts configured** (no `FIREBASE_PROJECT_ID`): no checks, for local development;
+    the server logs a warning. Vercel requires a project ID.
+- **Consequences:** No service account or Admin credential exists anywhere. Revocation is not
+  checked: a deleted or disabled account's token works until it expires (at most an hour),
+  stated on the privacy page. Tests sign tokens with a local key (no network) and run the
+  whole flow against the Firebase Auth Emulator (`pnpm e2e:auth`).
+
+## ADR-061: Per-user AI limits with a pluggable store; Upstash optional (Phase 11.3)
+
+- **Date:** 2026-12-10 · **Status:** Accepted (no paid service; a shared store is the owner's
+  choice)
+- **Problem:** ADR-058's limits live in one process. On Vercel many instances serve one
+  deployment, each with its own counters, so limits are per instance.
+- **Decision:**
+  - **Per-IP flood guard** (all requests, per minute) stays in memory and runs before token
+    verification, so floods never reach it. Per instance on Vercel: a cheap first line.
+  - **AI requests per verified user**, per minute (`RATE_LIMIT_AI_PER_MINUTE`, 20) and per UTC
+    day (`RATE_LIMIT_AI_PER_DAY`, 200, `429 DAILY_LIMIT_REACHED`), counted in a
+    `RateLimitStore`: in memory by default, or **Upstash Redis over its REST API** when
+    `UPSTASH_REDIS_REST_URL` and `_TOKEN` are set (plain `fetch`, no SDK; one `INCR` +
+    `PEXPIRE` pipeline per window). Keys hold a truncated SHA-256 of the user ID, never the ID.
+    If the store fails, counting falls back to memory and a warning is logged once a minute:
+    availability over exactness. Without accounts the key is the client IP (hashed).
+  - **AI calls in flight** stay capped per instance: that limit protects the instance's memory.
+- **Why Upstash and not something else:** it is the only common option usable from a function
+  over HTTP with a free tier, needs no long-lived connection, and is replaceable behind the
+  interface. Vercel KV is Upstash. Not enabling it is a valid choice: Vercel reuses warm
+  instances, accounts need a verified email, and users pay for their own AI calls, so the
+  in-memory limits still bound abuse of our compute.
+- **Consequences:** Exact limits across instances need the owner to create an Upstash database
+  (free tier). Without it, a determined user spread over many instances gets more than the
+  nominal limit.
+
+## ADR-062: Vercel through the Build Output API, one function for the API (Phase 11.4)
+
+- **Date:** 2026-12-10 · **Status:** Accepted (owner decision: Vercel, `vercel.app` domain, no
+  Docker)
+- **Options considered:**
+  - _Zero-config (`api/` directory, `vercel.json` rewrites)._ Vercel compiles functions with
+    its own bundler from the package `exports`; whether the workspace packages are built first,
+    and how the TypeScript source condition (ADR-005) is handled, is outside our control and
+    cannot be reproduced locally without a Vercel account.
+  - _Chosen: our build writes `.vercel/output` (Build Output API v3)._ esbuild bundles
+    `apps/api/src/vercel.ts` and the workspace packages from source into one ES module;
+    `config.json` holds the routes and headers. Everything is decided in the repository and
+    can be built, served (`scripts/vercel-preview.mjs`), and smoke-tested locally and in CI.
+- **Decision:**
+  - One Node.js 24 function serves every `/api/*` path (`maxDuration` 300 s, Hobby's limit);
+    a route rewrites `/api/<path>` to it with the original path in a `__route` parameter, which
+    the handler restores, so it works whichever URL Vercel passes. Fastify is built once per
+    instance (`app.server.emit('request', …)`).
+  - Static web app with immutable caching for hashed assets; client-side pages serve
+    `index.html`; other paths get it with status 404 (the app's "not found" page).
+  - Security headers and the CSP from `apps/api/src/hosting.ts`, computed at build time;
+    HSTS always (Vercel is HTTPS only). No CORS headers: one origin.
+  - On Vercel the host check (ADR-056) is off (Vercel routes only this deployment's domains),
+    `X-Forwarded-For` is trusted, user keys are the default, and the configuration refuses a
+    missing project ID, an emulator, a server key, or an AI budget over 270 s.
+  - The bundle includes the TypeScript compiler (the context builder parses code): 5.8 MB
+    minified, far under Vercel's 250 MB function limit.
+- **Consequences:** `vercel.json` stays minimal (install and build commands). Local
+  development and the self-hosted server are unchanged. The Dockerfile remains as a
+  no-accounts self-hosting reference; it is not part of the Vercel deployment.
 
 ## Phase 4 limits (owner decisions D5, D7, D8, point 2)
 
@@ -911,10 +1035,7 @@ These are recorded so they aren't forgotten. They are **not** decisions.
   approval.
 - **Context quality on real code:** whether excerpt sizes (±15 lines) and exclusion of unlinked
   files help or hurt review quality should be measured with the same eval set.
-- **Production hosting topology:** same-origin reverse proxy vs. separate origins (affects ADR-006).
-  No hosting has been chosen and no deployment configuration exists.
-- **Authentication and rate limiting:** neither exists. Required before any public or shared
-  deployment, since every review spends the configured AI credits. Approach not chosen.
+- **Shared rate-limit store:** whether to create the optional Upstash database (ADR-061).
 - **Large-file handling:** current limits (one changed file; 60k chars / 2k lines per version
   for review; related files 20 / 50k / 150k; highlighting off above 3,000 lines; expanded
   regions render in full) may need raising or virtualized rendering for real repositories.

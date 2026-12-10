@@ -41,7 +41,7 @@ These need a real browser and a person:
 1. Native folder dialogs and Finder drag and drop of a folder: the checklist below, in Firefox
    and Safari.
 2. A short screen-reader pass with VoiceOver (Safari) or NVDA (Firefox), about 10 minutes:
-   - the headings list shows one "AI Code Change Reviewer" h1, then the steps, findings as h3;
+   - the headings list shows one "DiffGuard" h1, then the steps, findings as h3;
    - **AI provider settings** (public mode): the dialog is announced with its title, the key
      field and "Show key" are named, "The key works: N models available" is read after
      **Check key**, Esc closes it and focus returns to the button;

@@ -17,7 +17,7 @@ import {
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
-import type { Auth, User } from 'firebase/auth';
+import type { ActionCodeSettings, Auth, User } from 'firebase/auth';
 import type { FirebaseWebConfig } from './config';
 import type { AuthService, AuthUser, SignInMethod } from './types';
 
@@ -37,7 +37,29 @@ function signedIn(auth: Auth): User {
 }
 
 /** Where verification and reset emails send people back to. */
-const continueUrl = (path: string) => ({ url: `${window.location.origin}${path}` });
+const continueUrl = (path: string): ActionCodeSettings => ({
+  url: `${window.location.origin}${path}`,
+});
+
+/**
+ * Sends an email with a "continue" link back to this site. Firebase accepts
+ * only authorized domains there; on one it does not know (a Vercel preview
+ * URL), the email is sent without the link instead of failing.
+ */
+async function withContinueUrl(
+  send: (settings?: ActionCodeSettings) => Promise<void>,
+  path: string,
+): Promise<void> {
+  try {
+    await send(continueUrl(path));
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : '';
+    if (code !== 'auth/unauthorized-continue-uri' && code !== 'auth/invalid-continue-uri') {
+      throw error;
+    }
+    await send();
+  }
+}
 
 /**
  * Firebase Authentication with the client SDK only (ADR-059). No Admin
@@ -70,7 +92,7 @@ export function createFirebaseAuthService(config: FirebaseWebConfig): AuthServic
       }),
     signUp: async (email, password) => {
       const { user } = await createUserWithEmailAndPassword(auth, email, password);
-      await sendEmailVerification(user, continueUrl('/app'));
+      await withContinueUrl((settings) => sendEmailVerification(user, settings), '/app');
     },
     signIn: async (email, password) => {
       await signInWithEmailAndPassword(auth, email, password);
@@ -78,7 +100,10 @@ export function createFirebaseAuthService(config: FirebaseWebConfig): AuthServic
     signInWithGoogle: async () => {
       await signInWithPopup(auth, google);
     },
-    sendEmailVerification: () => sendEmailVerification(signedIn(auth), continueUrl('/app')),
+    sendEmailVerification: () => {
+      const user = signedIn(auth);
+      return withContinueUrl((settings) => sendEmailVerification(user, settings), '/app');
+    },
     refreshUser: async () => {
       const user = signedIn(auth);
       await user.reload();
@@ -86,7 +111,8 @@ export function createFirebaseAuthService(config: FirebaseWebConfig): AuthServic
       await user.getIdToken(true);
       return toAuthUser(auth.currentUser);
     },
-    sendPasswordReset: (email) => sendPasswordResetEmail(auth, email, continueUrl('/login')),
+    sendPasswordReset: (email) =>
+      withContinueUrl((settings) => sendPasswordResetEmail(auth, email, settings), '/login'),
     signOut: () => signOut(auth),
     reauthenticate: async (proof) => {
       const user = signedIn(auth);

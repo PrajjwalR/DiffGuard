@@ -6,18 +6,23 @@ evidence-based review: likely bugs and regressions, each with its location, the 
 proves it, its impact, and a fix direction. It can take related files, a local project folder,
 Git history, or a GitHub pull request as context, and every finding can be investigated further.
 
-Licensed under the [MIT License](LICENSE). The app's interface still shows its working name,
-"AI Code Change Reviewer", and the workspace packages use the `@ai-code-reviewer/*` scope.
+Licensed under the [MIT License](LICENSE). The workspace packages keep their original
+`@ai-code-reviewer/*` scope.
 
 ## Status
 
-All features below are implemented and tested. The app can be self-hosted as a single
-container where each user brings their own AI key (`docs/DEPLOYMENT.md`); there is no
-official public instance yet (`docs/RELEASE_READINESS.md`). Lint, type-check, unit and
+All features below are implemented and tested. The public instance is prepared for Vercel
+with Firebase Authentication and Bring Your Own Key ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))
+but is not deployed yet. Lint, type-check, unit and
 integration tests, formatting, the production build, and the end-to-end suite in Chromium,
 Firefox, and WebKit pass. Headings such as "Phase 4" refer to the development roadmap
 ([docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md)).
 
+- **Accounts (Phase 11):** a public landing page at `/`; the reviewer at `/app` needs an
+  account. Sign up with email and password (email verification) or Google, log in and out,
+  reset a password, and delete the account (after confirming your identity). Accounts use
+  Firebase Authentication; the API verifies the Firebase ID token on every request except
+  `/api/health`. An account holds only your email and sign-in method: no code, reviews, or keys.
 - **Bring Your Own Key (Phase 10):** on a public deployment, each user adds their own Gemini or
   Anthropic key in **AI provider settings**, checks it (free), and picks a model. The key stays
   in the tab's memory, travels only with AI requests, and is never stored or logged; users pay
@@ -72,9 +77,11 @@ See [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md).
 
 ## Known limitations
 
-- **No official public instance.** Everything for a deployment is built and tested (one
-  container, Bring Your Own Key, strict CSP, rate limits), and the container image build has
-  not been run yet (`docs/DEPLOYMENT.md`).
+- **Not deployed yet.** The Vercel build is tested locally (`scripts/vercel-preview.mjs`) and
+  accounts against the Firebase Auth Emulator; Google sign-in, email delivery, and the first
+  deployment need the owner's Firebase and Vercel projects (`docs/DEPLOYMENT.md`).
+- **Rate limits on Vercel** are per instance unless the optional Upstash Redis store is
+  configured (ADR-061).
 - **Review quality is measured on a small synthetic set with one free model**
   (`docs/EVALUATION.md`); findings are assessments to verify.
 - **Input limits:** up to 5 changed files per review (60,000 characters / 2,000 lines per
@@ -96,7 +103,9 @@ See [docs/PROJECT_ROADMAP.md](docs/PROJECT_ROADMAP.md) for the full list.
 | Backend         | Node.js, Fastify 5, TypeScript                                                      |
 | Shared contract | Zod 4 schemas + inferred types (`packages/shared`)                                  |
 | AI providers    | Anthropic Claude (`@anthropic-ai/sdk`) or Google Gemini (REST), behind an interface |
-| Testing         | Vitest; Playwright end-to-end (Chromium, Firefox, WebKit)                           |
+| Accounts        | Firebase Authentication (client SDK); ID tokens verified on the API with `jose`     |
+| Hosting         | Vercel (Build Output API: static web app + one Node.js function), or self-hosted    |
+| Testing         | Vitest; Playwright end-to-end (Chromium, Firefox, WebKit); Firebase Auth Emulator   |
 | Project folders | Browser Web Worker; `ignore` (.gitignore); `isomorphic-git` (Git, read-only)        |
 | Quality         | ESLint (type-aware), Prettier, strict TypeScript                                    |
 
@@ -112,7 +121,7 @@ packages/
   review-engine/       Framework-agnostic diff + AI review pipeline (no vendor SDKs)
   review-eval/         Review-quality evaluation set and scoring (live AI runs are opt-in)
 e2e/                   Playwright end-to-end and accessibility tests
-scripts/               Deployment smoke test
+scripts/               Vercel build and local preview, deployment smoke test
 docs/                  Roadmap, architecture, decision log, deployment, privacy
 ```
 
@@ -147,9 +156,12 @@ pnpm dev:web      # web only
 
 If port 5173 is busy, Vite picks the next free port and prints it.
 
-Open the web URL, paste the original and modified code, and click **Compare**.
+Open the web URL: `/` is the landing page and `/app` the reviewer. Paste the original and
+modified code, and click **Compare**. Without Firebase settings the app runs in **local mode**:
+no accounts, and the reviewer opens directly (see [Accounts](#accounts-firebase-authentication)).
 
-Check the API directly:
+Check the API directly (local mode; with accounts on, every route except health needs
+`Authorization: Bearer <Firebase ID token>`):
 
 ```sh
 curl http://127.0.0.1:3001/api/health
@@ -168,6 +180,40 @@ Production build:
 pnpm build                          # builds shared → review-engine → api/web
 pnpm --filter @ai-code-reviewer/api start   # runs apps/api/dist/server.js
 ```
+
+## Accounts (Firebase Authentication)
+
+Accounts are on when the web build has the `VITE_FIREBASE_*` variables and the API has
+`FIREBASE_PROJECT_ID` (on Vercel the API reuses `VITE_FIREBASE_PROJECT_ID`). Without them,
+local development stays as it was: no sign-in, and the API answers anyone who can reach it
+(it only listens on `127.0.0.1` by default; never expose it that way).
+
+To try accounts locally without a Firebase project, use the Auth Emulator (needs Java; a
+`demo-` project ID needs no Firebase account):
+
+```sh
+npx firebase-tools emulators:start --only auth --project demo-diffguard   # http://127.0.0.1:9199
+```
+
+and set, in `apps/web/.env` and `apps/api/.env` respectively:
+
+```sh
+VITE_FIREBASE_API_KEY=demo-api-key
+VITE_FIREBASE_AUTH_DOMAIN=demo-diffguard.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=demo-diffguard
+VITE_FIREBASE_APP_ID=1:000000000000:web:0000000000000000
+VITE_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9199
+```
+
+```sh
+FIREBASE_PROJECT_ID=demo-diffguard
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9199
+```
+
+Verification and reset emails are not sent by the emulator; their links appear in its log
+and at `http://127.0.0.1:9199/emulator/v1/projects/demo-diffguard/oobCodes`. Google sign-in
+in the emulator shows a test account picker. Real projects: see
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## AI review setup
 
@@ -331,6 +377,7 @@ pnpm format:check   # Prettier (use `pnpm format` to fix)
 pnpm check          # all of the above + production build
 pnpm e2e            # end-to-end tests and WCAG 2.1 AA accessibility audits (axe-core) in Chromium, Firefox, and WebKit
 pnpm e2e:perf       # large-repository measurements (10,000+ files) in all three engines
+pnpm e2e:auth       # accounts end to end against the Firebase Auth Emulator (Chromium; needs Java)
 ```
 
 Review quality is measured with `packages/review-eval` (synthetic changes with known answers;

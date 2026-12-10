@@ -53,6 +53,11 @@ Two ways to try AI review locally:
 - **Bring Your Own Key** (`AI_KEY_SOURCE=user`, as on a public deployment): leave both keys
   unset and add your key in the app's **AI provider settings**; it stays in the tab's memory.
 
+Accounts (Firebase Authentication) are off without the `VITE_FIREBASE_*` and
+`FIREBASE_PROJECT_ID` settings: the reviewer then opens directly at `/app` (local mode). To work
+on sign-in, run the Firebase Auth Emulator as described in the README's
+[Accounts](README.md#accounts-firebase-authentication) section; no Firebase account is needed.
+
 Never commit `.env` files or real keys.
 
 ## 4. Run
@@ -68,6 +73,7 @@ pnpm dev:web      # web app only
 ```sh
 pnpm check        # lint, type-check, unit and integration tests, formatting, production build
 pnpm e2e          # end-to-end and accessibility tests in Chromium, Firefox, and WebKit
+pnpm e2e:auth     # accounts end to end against the Firebase Auth Emulator (needs Java)
 ```
 
 Individual steps: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check` (and
@@ -97,7 +103,8 @@ is not part of the checks.
    ```
 4. Open a pull request against `main` and fill in the template.
 
-CI runs `pnpm check` on every pull request; it must pass before review. Pull requests are
+CI runs `pnpm check`, builds and smoke-tests the Vercel output, and runs `pnpm e2e:auth` on
+every pull request; all must pass before review. Pull requests are
 squash-merged, so the final commit message can be adjusted then.
 
 ## Guidelines
