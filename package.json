@@ -25,13 +25,15 @@
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm format:check && pnpm build",
     "e2e": "pnpm --filter @ai-code-reviewer/web build && playwright test -c e2e/playwright.config.ts",
-    "e2e:perf": "pnpm --filter @ai-code-reviewer/web build && playwright test -c e2e/playwright.config.ts --grep @perf --workers 1"
+    "e2e:perf": "pnpm --filter @ai-code-reviewer/web build && playwright test -c e2e/playwright.config.ts --grep @perf --workers 1",
+    "e2e:auth": "apps/api/node_modules/.bin/tsx e2e/auth/build-web.ts && playwright test -c e2e/auth/playwright.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^24.19.4",
+    "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.10.1",

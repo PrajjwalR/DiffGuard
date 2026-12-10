@@ -28,3 +28,49 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Tests never call a real AI provider, so CI needs no secrets.
       - run: pnpm check
+
+  vercel-output:
+    name: Vercel build output and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Public demo identifiers only: a `demo-` Firebase project needs no real project or secret.
+    env:
+      VITE_FIREBASE_API_KEY: demo-api-key
+      VITE_FIREBASE_AUTH_DOMAIN: demo-diffguard.firebaseapp.com
+      VITE_FIREBASE_PROJECT_ID: demo-diffguard
+      VITE_FIREBASE_APP_ID: '1:000000000000:web:0000000000000000'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The same commands Vercel runs (vercel.json).
+      - run: pnpm build && node scripts/vercel-build.mjs
+      - name: Serve the output as Vercel routes it, and smoke-test it
+        run: |
+          VERCEL=1 LOG_LEVEL=warn node scripts/vercel-preview.mjs 3297 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3297/api/health >/dev/null && break; sleep 1; done
+          node scripts/smoke-test.mjs http://127.0.0.1:3297 --local
+
+  auth-e2e:
+    name: Accounts end to end (Firebase Auth Emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # The Firebase emulators need Java.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e:auth

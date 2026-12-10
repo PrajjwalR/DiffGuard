@@ -53,6 +53,8 @@ export interface AppDependencies {
     requestTimeoutMs?: number;
     /** Firebase auth domain for the CSP of the served web app (popup sign-in). */
     firebaseAuthDomain?: string | undefined;
+    /** Firebase Auth Emulator `host:port`, allowed by the CSP in local tests only. */
+    firebaseEmulatorHost?: string | undefined;
   };
 }
 
@@ -96,7 +98,10 @@ export function buildApp(
   registerSecurityHeaders(
     app,
     hosting.webDistDir
-      ? cspForBuild(hosting.webDistDir, { firebaseAuthDomain: hosting.firebaseAuthDomain })
+      ? cspForBuild(hosting.webDistDir, {
+          firebaseAuthDomain: hosting.firebaseAuthDomain,
+          firebaseEmulatorHost: hosting.firebaseEmulatorHost,
+        })
       : null,
   );
   if (hosting.webDistDir) registerWebApp(app, hosting.webDistDir);

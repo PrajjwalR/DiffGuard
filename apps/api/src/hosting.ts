@@ -17,6 +17,8 @@ import type { FastifyInstance } from 'fastify';
 export interface CspOptions {
   /** The Firebase auth domain (`<project>.firebaseapp.com`); adds Firebase sign-in sources. */
   firebaseAuthDomain?: string | undefined;
+  /** `host:port` of the Firebase Auth Emulator (local tests only): the browser talks to it. */
+  firebaseEmulatorHost?: string | undefined;
 }
 
 /** A bare host name, so a configured value can never inject other CSP directives. */
@@ -26,6 +28,17 @@ function hostSource(value: string): string {
     throw new Error(`Invalid Firebase auth domain for the CSP: ${JSON.stringify(value)}`);
   }
   return `https://${host}`;
+}
+
+/** The emulator is plain HTTP on this machine; anything else is refused. */
+function emulatorSource(value: string): string {
+  const host = value.trim().toLowerCase();
+  if (!/^(127\.0\.0\.1|localhost):\d{1,5}$/.test(host)) {
+    throw new Error(
+      `The Firebase Auth Emulator must run on this machine: ${JSON.stringify(value)}`,
+    );
+  }
+  return `http://${host}`;
 }
 
 /**
@@ -68,7 +81,11 @@ export function contentSecurityPolicy(
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    list("connect-src 'self' https://api.github.com", ...firebase.connect),
+    list(
+      "connect-src 'self' https://api.github.com",
+      ...firebase.connect,
+      ...(options.firebaseEmulatorHost ? [emulatorSource(options.firebaseEmulatorHost)] : []),
+    ),
     ...(firebase.frame.length > 0 ? [list("frame-src 'self'", ...firebase.frame)] : []),
     "worker-src 'self'",
     "manifest-src 'self'",

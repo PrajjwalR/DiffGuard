@@ -40,6 +40,7 @@ async function main(): Promise<void> {
       limits: limitsFromConfig(config),
       ...(rateLimitStore ? { rateLimitStore } : {}),
       firebaseAuthDomain: config.FIREBASE_AUTH_DOMAIN,
+      firebaseEmulatorHost: config.FIREBASE_AUTH_EMULATOR_HOST,
       // The AI time budget plus time to upload, answer, and download.
       requestTimeoutMs: config.AI_REVIEW_TIMEOUT_MS + 60_000,
     },

@@ -15,6 +15,8 @@ const desktop = { viewport: { width: 1440, height: 900 } };
 
 export default defineConfig({
   testDir: '.',
+  // Accounts run against the Firebase Auth Emulator with their own servers: `pnpm e2e:auth`.
+  testIgnore: 'auth/**',
   outputDir: './test-results',
   timeout: 60_000,
   fullyParallel: true,

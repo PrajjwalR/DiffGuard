@@ -28,3 +28,9 @@ playwright-report/
 
 # Claude Code local project rules and settings (not published)
 .claude/
+
+# Vercel build output and local project link (scripts/vercel-build.mjs)
+.vercel/
+# Web build with accounts for `pnpm e2e:auth`, and Firebase emulator logs
+e2e/.auth-web/
+firebase-debug.log

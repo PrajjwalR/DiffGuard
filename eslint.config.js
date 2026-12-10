@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/node_modules/**',
       'e2e/test-results/**',
       'playwright-report/**',
+      '.vercel/**',
+      'e2e/.auth-web/**',
     ],
   },
 

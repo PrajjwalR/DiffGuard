@@ -70,6 +70,18 @@ describe('Content Security Policy', () => {
     expect(csp).not.toMatch(/unsafe-eval|script-src[^;]*unsafe-inline/);
   });
 
+  it('allows a local Auth Emulator only on this machine', () => {
+    expect(
+      contentSecurityPolicy([], {
+        firebaseAuthDomain: 'demo.firebaseapp.com',
+        firebaseEmulatorHost: '127.0.0.1:9099',
+      }),
+    ).toContain('http://127.0.0.1:9099');
+    expect(() => contentSecurityPolicy([], { firebaseEmulatorHost: 'evil.example:80' })).toThrow(
+      'this machine',
+    );
+  });
+
   it('refuses an auth domain that could inject other directives', () => {
     expect(() =>
       contentSecurityPolicy([], { firebaseAuthDomain: "x.com; script-src 'unsafe-inline'" }),

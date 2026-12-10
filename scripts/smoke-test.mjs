@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
- * Production smoke test for a deployed AI Code Change Reviewer (docs/DEPLOYMENT.md).
- * Makes no AI call and sends no key. Usage:
+ * Production smoke test for a deployed DiffGuard (docs/DEPLOYMENT.md). Makes
+ * no AI call, sends no key, and signs nobody in. Usage:
  *
- *   node scripts/smoke-test.mjs https://reviewer.example.com
+ *   node scripts/smoke-test.mjs https://diffguard.vercel.app
+ *   node scripts/smoke-test.mjs http://127.0.0.1:3297 --local   (local preview: no HTTPS checks)
  *
  * Exits with 1 if any check fails.
  */
 const base = (process.argv[2] ?? '').replace(/\/$/, '');
+const local = process.argv.includes('--local');
 if (!/^https?:\/\//.test(base)) {
-  console.error('Usage: node scripts/smoke-test.mjs <base URL, e.g. https://reviewer.example.com>');
+  console.error('Usage: node scripts/smoke-test.mjs <base URL, e.g. https://diffguard.vercel.app>');
   process.exit(2);
 }
 const https = base.startsWith('https://');
@@ -61,9 +63,21 @@ try {
       'HSTS over HTTPS (set TRUST_PROXY=true behind a proxy)',
       (headers.get('strict-transport-security') ?? '').includes('max-age='),
     );
-  } else {
+  } else if (!local) {
     check('served over HTTPS (required in production)', false, 'base URL is http://');
   }
+  check(
+    'Google sign-in pop-ups keep working (COOP same-origin-allow-popups)',
+    headers.get('cross-origin-opener-policy') === 'same-origin-allow-popups',
+    headers.get('cross-origin-opener-policy') ?? 'missing',
+  );
+
+  const appPage = await get('/app');
+  check(
+    'GET /app serves the app (client-side page)',
+    appPage.response.status === 200 && appPage.text.includes('<div id="root">'),
+    String(appPage.response.status),
+  );
 
   const asset = page.text.match(/\/assets\/[^"]+\.js/)?.[0];
   if (asset) {
@@ -90,9 +104,19 @@ try {
   });
   const reviewCode = review.response.status === 401 ? review.json().error?.code : undefined;
   check(
-    'a review without a key is refused (401 API_KEY_REQUIRED)',
-    reviewCode === 'API_KEY_REQUIRED',
+    'a review without signing in is refused (401 AUTH_REQUIRED)',
+    reviewCode === 'AUTH_REQUIRED',
     `${review.response.status} ${reviewCode ?? ''}`,
+  );
+  const forged = await get('/api/compare', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer not.a.token' },
+    body: JSON.stringify({ original: 'a', modified: 'b', fileName: 'smoke.ts' }),
+  });
+  check(
+    'an invalid token is refused (401 INVALID_TOKEN)',
+    forged.response.status === 401 && forged.json().error?.code === 'INVALID_TOKEN',
+    String(forged.response.status),
   );
   check('no server key is configured', ai?.configured === false);
 } catch (error) {
