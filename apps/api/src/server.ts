@@ -2,6 +2,12 @@ import { resolve } from 'node:path';
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createReviewProvider, describeAiConfig } from './providers/index.js';
+import {
+  authFromConfig,
+  limitsFromConfig,
+  logSecuritySetup,
+  rateLimitStoreFromConfig,
+} from './runtime.js';
 
 /** Loads `.env` from the working directory when present; real env vars take precedence. */
 function loadDotEnvIfPresent(): void {
@@ -17,7 +23,13 @@ async function main(): Promise<void> {
   const config = loadConfig();
   const userKeys = config.AI_KEY_SOURCE === 'user';
   const reviewProvider = userKeys ? null : createReviewProvider(config);
+  const auth = authFromConfig(config);
+  let reportStoreError: (error: unknown) => void = () => undefined;
+  const rateLimitStore = rateLimitStoreFromConfig(config, (error) => {
+    reportStoreError(error);
+  });
   const app = buildApp(config, {
+    ...(auth ? { auth } : {}),
     reviewProvider,
     ...(userKeys ? { userKeys: config } : {}),
     reviewTimeoutMs: config.AI_REVIEW_TIMEOUT_MS,
@@ -25,16 +37,21 @@ async function main(): Promise<void> {
     hosting: {
       webDistDir: config.WEB_DIST_DIR ? resolve(config.WEB_DIST_DIR) : undefined,
       trustProxy: config.TRUST_PROXY,
-      limits: {
-        perMinute: config.RATE_LIMIT_PER_MINUTE,
-        aiPerMinute: config.RATE_LIMIT_AI_PER_MINUTE,
-        maxConcurrentAi: config.MAX_CONCURRENT_AI,
-      },
+      limits: limitsFromConfig(config),
+      ...(rateLimitStore ? { rateLimitStore } : {}),
+      firebaseAuthDomain: config.FIREBASE_AUTH_DOMAIN,
       // The AI time budget plus time to upload, answer, and download.
       requestTimeoutMs: config.AI_REVIEW_TIMEOUT_MS + 60_000,
     },
     aiStatus: describeAiConfig(config, reviewProvider),
   });
+  reportStoreError = (error) => {
+    app.log.warn(
+      { err: error instanceof Error ? error.message : 'unknown' },
+      'Rate-limit store unavailable; counting in memory on this instance',
+    );
+  };
+  logSecuritySetup(app, config, { ...(auth ? { auth } : {}) }, rateLimitStore);
   if (userKeys) {
     app.log.info("AI reviews use each user's own API key (AI_KEY_SOURCE=user); no server key");
   } else if (reviewProvider) {

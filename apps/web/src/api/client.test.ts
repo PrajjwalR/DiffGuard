@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiClientError, compareCode, fetchHealth } from './client';
+import { ApiClientError, compareCode, fetchHealth, setAuthTokenProvider } from './client';
 
 function mockFetch(impl: () => Promise<Response>): void {
   vi.stubGlobal('fetch', vi.fn(impl));
@@ -121,5 +121,64 @@ describe('compareCode', () => {
     await expect(compareCode({ original: 'a', modified: 'b' })).rejects.toMatchObject({
       name: 'AbortError',
     });
+  });
+});
+
+describe('ID token (ADR-060)', () => {
+  afterEach(() => {
+    setAuthTokenProvider(null);
+    vi.unstubAllGlobals();
+  });
+
+  const diff = {
+    fileName: 'a.ts',
+    language: 'typescript',
+    hasChanges: false,
+    minimal: true,
+    contextLines: 3,
+    original: { lineCount: 0, lineEnding: 'none', endsWithNewline: false },
+    modified: { lineCount: 0, lineEnding: 'none', endsWithNewline: false },
+    stats: { additions: 0, deletions: 0, hunks: 0 },
+    hunks: [],
+  };
+  const request = { original: '', modified: '', fileName: 'a.ts' };
+
+  it('sends no Authorization header in local mode', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(diff)));
+    vi.stubGlobal('fetch', fetchMock);
+    await compareCode(request);
+    const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(new Headers(init.headers).has('Authorization')).toBe(false);
+  });
+
+  it('sends the bearer token, and retries once with a fresh token when it is refused', async () => {
+    const tokens = vi.fn((force: boolean) => Promise.resolve(force ? 'fresh' : 'cached'));
+    setAuthTokenProvider(tokens);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ error: { code: 'INVALID_TOKEN', message: 'expired' } }, 401),
+      )
+      .mockResolvedValueOnce(jsonResponse(diff));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await compareCode(request);
+    const sent = fetchMock.mock.calls.map((call) =>
+      new Headers((call as [string, RequestInit])[1].headers).get('Authorization'),
+    );
+    expect(sent).toEqual(['Bearer cached', 'Bearer fresh']);
+  });
+
+  it('does not retry forever: a second refusal is reported', async () => {
+    setAuthTokenProvider(() => Promise.resolve('token'));
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(jsonResponse({ error: { code: 'INVALID_TOKEN', message: 'no' } }, 401)),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(compareCode(request)).rejects.toMatchObject({
+      code: 'INVALID_TOKEN',
+      status: 401,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

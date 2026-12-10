@@ -1,0 +1,238 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  height: var(--topbar-h);
+  padding: 0 var(--s-6);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--text-md);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.brand :global(.brand-mark) {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--brand-gradient);
+  color: var(--on-brand);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12) inset,
+    0 6px 18px -6px var(--brand-glow);
+}
+
+.main {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  justify-items: center;
+  gap: var(--s-4);
+  padding: 48px var(--s-4) var(--s-10);
+}
+
+.card {
+  display: grid;
+  gap: var(--s-4);
+  width: min(420px, 100%);
+  padding: var(--s-8);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  animation: rise var(--t-slow) var(--ease) both;
+}
+
+.card h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.intro {
+  margin: calc(-1 * var(--s-2)) 0 0;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+
+.form {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field label {
+  font-size: var(--text-sm);
+  font-weight: 550;
+  color: var(--text-2);
+}
+
+.field input {
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-family: var(--font-sans);
+  transition: border-color var(--t-fast) var(--ease);
+}
+
+.field input:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 0;
+}
+
+.passwordRow {
+  position: relative;
+}
+
+.passwordRow input {
+  padding-right: 44px;
+}
+
+.reveal {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.reveal:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+.hint,
+.small {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.small {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.full {
+  width: 100%;
+  text-decoration: none;
+}
+
+.forgot {
+  justify-self: end;
+  margin-top: calc(-1 * var(--s-2));
+  font-size: var(--text-sm);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.divider::before,
+.divider::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: '';
+}
+
+.footer {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.legal {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.card a,
+.footer a,
+.legal a,
+.linkButton {
+  color: var(--accent-text);
+}
+
+.legal a {
+  color: var(--text-3);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  text-decoration: none;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.verifyIcon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.loading,
+.loading > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  min-height: 100vh;
+  color: var(--text-2);
+}
+
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+@media (max-width: 480px) {
+  .card {
+    padding: var(--s-6) var(--s-5);
+  }
+}

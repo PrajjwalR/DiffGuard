@@ -152,3 +152,8 @@
     display: inline;
   }
 }
+
+.home {
+  display: flex;
+  border-radius: 8px;
+}

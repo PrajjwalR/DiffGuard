@@ -22,7 +22,7 @@ test('reads Git history in the browser and loads a change into Step 1', async ({
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const api = await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByRole('button', { name: 'Project folder (preview)' }).click();
   await page.getByLabel('Choose a project folder').setInputFiles(repo.dir);
   await expect(page.getByLabel('Folder scan result')).toBeVisible();

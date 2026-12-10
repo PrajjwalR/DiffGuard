@@ -1,13 +1,15 @@
 import { GitCompareArrows } from 'lucide-react';
 
-/**
- * Product identity in one place. "AI Code Change Reviewer" is a working name:
- * change `BRAND` and `BrandMark` here when the final name and logo exist.
- */
+/** Product identity in one place: change the name, links, and mark here only. */
 export const BRAND = {
-  name: 'AI Code Change Reviewer',
+  name: 'DiffGuard',
   /** Used on very narrow screens. */
-  shortName: 'Code Change Reviewer',
+  shortName: 'DiffGuard',
+  tagline: 'Evidence-backed AI review of code changes',
+  repositoryUrl: 'https://github.com/PrajjwalR/DiffGuard',
+  docsUrl: 'https://github.com/PrajjwalR/DiffGuard#readme',
+  securityUrl: 'https://github.com/PrajjwalR/DiffGuard/blob/main/SECURITY.md',
+  privacyPath: '/privacy.html',
 } as const;
 
 /** Placeholder mark (an icon on the accent gradient), easy to swap for a real logo. */

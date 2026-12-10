@@ -110,7 +110,7 @@ test('investigates a finding on click and shows the verdict with evidence', asyn
     await route.fulfill({ json: INVESTIGATION });
   });
 
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByLabel('Original (version A)').fill(ORIGINAL);
   await page.getByLabel('Modified (version B)').fill(MODIFIED);
   await page.getByLabel(/File name/).fill('total.js');

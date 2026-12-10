@@ -85,7 +85,7 @@ describe('App compare workflow', () => {
     const [title, ...others] = screen.getAllByRole('heading', { level: 1 });
     expect(others).toHaveLength(0);
     // The short name is for narrow screens and hidden from assistive technology.
-    expect(title).toHaveAccessibleName('AI Code Change Reviewer');
+    expect(title).toHaveAccessibleName('DiffGuard');
     expect(await screen.findByText(/API online/)).toBeInTheDocument();
   });
 

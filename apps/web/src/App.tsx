@@ -16,6 +16,7 @@ import type {
 } from '@ai-code-reviewer/shared';
 import { GitCompareArrows, RefreshCw, Sparkles, WandSparkles } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import { extraChars, isSameExtras, MAX_EXTRA_CHANGES } from './changes/change-set';
 import type { ExtraChange } from './changes/change-set';
 import { acknowledgeChangeSecrets, scanChangeSecrets } from './changes/change-secrets';
@@ -182,7 +183,7 @@ const countFindingsIn = (result: ReviewResult | null, fileName: string | null) =
 const contextCharsOf = (entries: readonly ContextFileEntry[]) =>
   entries.reduce((sum, entry) => sum + entry.content.length, 0);
 
-function Workbench() {
+function Workbench({ account }: { account: ReactNode }) {
   const notify = useToast();
   const { theme, toggle: toggleTheme } = useTheme();
   const health = useHealth();
@@ -757,6 +758,7 @@ function Workbench() {
         onToggleTheme={toggleTheme}
         credentials={credentials}
         onOpenKeySettings={openKeySettings}
+        account={account}
       />
       {keySettingsOpen && (
         <ProviderSettings
@@ -1045,10 +1047,11 @@ function Workbench() {
   );
 }
 
-export function App() {
+/** The reviewer. `account` is the signed-in user's menu (absent in local mode and tests). */
+export function App({ account }: { account?: ReactNode } = {}) {
   return (
     <ToastProvider>
-      <Workbench />
+      <Workbench account={account} />
     </ToastProvider>
   );
 }

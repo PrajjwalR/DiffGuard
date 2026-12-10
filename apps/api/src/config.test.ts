@@ -21,6 +21,7 @@ describe('loadConfig', () => {
       AI_REVIEW_REFUSAL_FALLBACK: true,
       RATE_LIMIT_PER_MINUTE: 300,
       RATE_LIMIT_AI_PER_MINUTE: 20,
+      RATE_LIMIT_AI_PER_DAY: 200,
       MAX_CONCURRENT_AI: 8,
       GEMINI_BASE_URL: undefined,
       ANTHROPIC_BASE_URL: undefined,

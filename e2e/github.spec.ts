@@ -68,7 +68,7 @@ test('loads a pull request from GitHub in the browser; the token stays with GitH
     );
   });
 
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByRole('button', { name: 'GitHub PR' }).click();
   const panel = page.getByRole('region', { name: 'GitHub pull request' });
   await panel.getByText('Private repository? Add a read-only token').click();
@@ -159,7 +159,7 @@ test('reviews several pull request files together (Stage 8.3)', async ({ page },
     });
   });
 
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByRole('button', { name: 'GitHub PR' }).click();
   const panel = page.getByRole('region', { name: 'GitHub pull request' });
   await panel.getByLabel('Pull request URL').fill('https://github.com/shop/app/pull/7');

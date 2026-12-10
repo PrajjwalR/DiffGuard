@@ -26,6 +26,9 @@ const csvList = z.preprocess(
 const positiveInt = (fallback: number, max: number) =>
   z.coerce.number().int().min(1).max(max).default(fallback);
 
+/** The Vercel function's `maxDuration` is 300 s; a review must finish well before that. */
+export const VERCEL_MAX_AI_TIMEOUT_MS = 270_000;
+
 const configSchema = z
   .object({
     HOST: z.string().min(1).default('127.0.0.1'),
@@ -67,9 +70,34 @@ const configSchema = z
     /** Let the provider retry a refused request on a fallback model (Anthropic server-side fallback). */
     AI_REVIEW_REFUSAL_FALLBACK: booleanFlag,
 
-    /** Abuse limits per client IP (ADR-058). AI routes have their own, lower limit. */
+    /** Requests per client IP per minute (ADR-058), in memory on each instance. */
     RATE_LIMIT_PER_MINUTE: positiveInt(300, 100_000),
+    /** AI requests per signed-in user (per IP without accounts), per minute and per UTC day (ADR-061). */
     RATE_LIMIT_AI_PER_MINUTE: positiveInt(20, 10_000),
+    RATE_LIMIT_AI_PER_DAY: positiveInt(200, 1_000_000),
+    /**
+     * Optional shared store for the AI limits (Upstash Redis REST, free tier available). Unset:
+     * counted in memory per instance. Set both or neither.
+     */
+    UPSTASH_REDIS_REST_URL: optionalString.pipe(z.url({ protocol: /^https$/ }).optional()),
+    UPSTASH_REDIS_REST_TOKEN: optionalString,
+
+    /**
+     * Firebase Authentication (ADR-060). Set: every API route except health needs a valid
+     * Firebase ID token for this project. Unset: no accounts (local development only).
+     */
+    FIREBASE_PROJECT_ID: optionalString.pipe(
+      z
+        .string()
+        .regex(/^[a-z0-9-]{4,40}$/, 'must be a Firebase project ID')
+        .optional(),
+    ),
+    /** The Firebase auth domain, added to the CSP when this server hosts the web app. */
+    FIREBASE_AUTH_DOMAIN: optionalString,
+    /** `host:port` of the Firebase Auth Emulator: accepts its unsigned tokens. Development only. */
+    FIREBASE_AUTH_EMULATOR_HOST: optionalString,
+    /** Set by Vercel on its build and runtime (ADR-062). */
+    VERCEL: optionalString,
     /** AI calls running at once across all clients; more are refused with 503. */
     MAX_CONCURRENT_AI: positiveInt(8, 1_000),
 
@@ -78,6 +106,51 @@ const configSchema = z
     ANTHROPIC_BASE_URL: optionalString,
   })
   .superRefine((config, ctx) => {
+    if (Boolean(config.UPSTASH_REDIS_REST_URL) !== Boolean(config.UPSTASH_REDIS_REST_TOKEN)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['UPSTASH_REDIS_REST_TOKEN'],
+        message: 'set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN together',
+      });
+    }
+    if (config.FIREBASE_AUTH_EMULATOR_HOST && !config.FIREBASE_PROJECT_ID) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FIREBASE_PROJECT_ID'],
+        message: 'is required with FIREBASE_AUTH_EMULATOR_HOST',
+      });
+    }
+    // Vercel is public by definition: accounts, user keys, and real token signatures only.
+    if (config.VERCEL) {
+      if (!config.FIREBASE_PROJECT_ID) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['FIREBASE_PROJECT_ID'],
+          message: 'is required on Vercel (every API call needs a signed-in user)',
+        });
+      }
+      if (config.FIREBASE_AUTH_EMULATOR_HOST) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['FIREBASE_AUTH_EMULATOR_HOST'],
+          message: 'must be unset on Vercel (emulator tokens are unsigned)',
+        });
+      }
+      if (config.AI_KEY_SOURCE !== 'user') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['AI_KEY_SOURCE'],
+          message: 'must be "user" on Vercel (Bring Your Own Key)',
+        });
+      }
+      if (config.AI_REVIEW_TIMEOUT_MS > VERCEL_MAX_AI_TIMEOUT_MS) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['AI_REVIEW_TIMEOUT_MS'],
+          message: `must be at most ${VERCEL_MAX_AI_TIMEOUT_MS} on Vercel (the function stops at 300 s)`,
+        });
+      }
+    }
     // A public BYOK server must never spend the operator's own key by accident.
     if (config.AI_KEY_SOURCE === 'user') {
       for (const name of ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY'] as const) {

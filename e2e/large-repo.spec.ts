@@ -74,7 +74,7 @@ const timed = async (label: string, action: () => Promise<unknown>) => {
 
 test('@perf scans 10,000 files and suggests, maps, and reviews responsively', async ({ page }) => {
   const api = await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   const changed = `import { util } from '../../src/shared/util';\nimport { f49 } from './file49';\nexport const f50 = (n: number) => util(n) + 50;\n`;
   await page.getByLabel('Original (version A)').fill(changed);
   await page.getByLabel('Modified (version B)').fill(changed.replace('+ 50', '+ 51'));

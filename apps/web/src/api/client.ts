@@ -39,6 +39,38 @@ export class ApiClientError extends Error {
   }
 }
 
+/** Returns the signed-in user's ID token (`null` when signed out); `forceRefresh` skips the cache. */
+type AuthTokenProvider = (forceRefresh: boolean) => Promise<string | null>;
+
+let authTokenProvider: AuthTokenProvider | null = null;
+
+/**
+ * Set by the auth provider (ADR-060): every API call then carries the user's
+ * Firebase ID token as `Authorization: Bearer …`. Unset in local mode.
+ */
+export function setAuthTokenProvider(provider: AuthTokenProvider | null): void {
+  authTokenProvider = provider;
+}
+
+/** API codes that mean "the token was refused"; one retry with a fresh token is worth it. */
+const STALE_TOKEN_CODES = new Set(['INVALID_TOKEN', 'EMAIL_NOT_VERIFIED']);
+
+async function authorization(forceRefresh: boolean): Promise<Record<string, string>> {
+  if (!authTokenProvider) return {};
+  let token: string | null;
+  try {
+    token = await authTokenProvider(forceRefresh);
+  } catch {
+    throw new ApiClientError(
+      'Could not confirm your sign-in. Check your connection and try again.',
+      'AUTH_UNAVAILABLE',
+      undefined,
+      true,
+    );
+  }
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 interface RequestOptions {
   method?: 'GET' | 'POST';
   body?: unknown;
@@ -66,9 +98,15 @@ function aiKeyHeaders(): Record<string, string> {
 async function requestJson<T>(
   path: string,
   schema: z.ZodType<T>,
-  { method = 'GET', body, signal, headers: extraHeaders = {} }: RequestOptions = {},
+  options: RequestOptions = {},
+  retriedWithFreshToken = false,
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', ...extraHeaders };
+  const { method = 'GET', body, signal, headers: extraHeaders = {} } = options;
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...extraHeaders,
+    ...(await authorization(retriedWithFreshToken)),
+  };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   let response: Response;
@@ -90,6 +128,10 @@ async function requestJson<T>(
     const parsedError = apiErrorResponseSchema.safeParse(responseBody);
     if (parsedError.success) {
       const { code, message, retryable } = parsedError.data.error;
+      // An expired token or a just-verified email: get a fresh token and try once more.
+      if (authTokenProvider && !retriedWithFreshToken && STALE_TOKEN_CODES.has(code)) {
+        return requestJson(path, schema, options, true);
+      }
       throw new ApiClientError(message, code, response.status, retryable);
     }
     throw new ApiClientError(

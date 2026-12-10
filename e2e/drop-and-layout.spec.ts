@@ -28,7 +28,7 @@ test('dropping files adds them as related files and still checks them for secret
   page,
 }) => {
   await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   await dropFiles(page, page.getByTestId('context-drop-zone'), [
     { name: 'price.ts', text: 'export const price = (n: number) => n * 2;\n' },
     { name: 'config.ts', text: `export const token = "${TOKEN}";\n` },
@@ -42,7 +42,7 @@ test('dropping files adds them as related files and still checks them for secret
 
 test('dropping files instead of a folder explains what to drop', async ({ page }) => {
   await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByRole('button', { name: 'Project folder (preview)' }).click();
   const zone = page.getByTestId('folder-drop-zone');
   await dropFiles(page, zone, [{ name: 'cart.ts', text: CART_B }]);
@@ -65,7 +65,7 @@ for (const [name, viewport] of [
 
     test('compare and review without horizontal scrolling', async ({ page }) => {
       await interceptApi(page, [reviewResult()]);
-      await page.goto('/');
+      await page.goto('/app');
       expect(await noHorizontalScroll(page)).toBe(true);
 
       await page.getByLabel('Original (version A)').fill(CART_A);

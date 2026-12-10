@@ -87,9 +87,17 @@ async function bothThemes(page: Page, label: string) {
   expect(found, found.join('\n')).toEqual([]);
 }
 
+test('landing page', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await bothThemes(page, 'landing');
+});
+
 test('start screen', async ({ page }) => {
   await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
+  // The reviewer is a lazy chunk: audit it, not the loading screen.
+  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeVisible();
   await bothThemes(page, 'start');
 });
 
@@ -141,7 +149,7 @@ test('review with a finding and its investigation', async ({ page }) => {
       },
     }),
   );
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByLabel('Original (version A)').fill(CART_A);
   await page.getByLabel('Modified (version B)').fill(CART_B);
   await page.getByLabel(/File name/).fill('src/cart.ts');
@@ -156,7 +164,7 @@ test('review with a finding and its investigation', async ({ page }) => {
 
 test('project folder mode with suggestions and the repository map', async ({ page }) => {
   await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByLabel('Original (version A)').fill(CART_A);
   await page.getByLabel('Modified (version B)').fill(CART_B);
   await page.getByLabel(/File name/).fill('src/cart.ts');
@@ -172,7 +180,7 @@ test('project folder mode with suggestions and the repository map', async ({ pag
 
 test('GitHub pull request panel', async ({ page }) => {
   await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByRole('button', { name: 'GitHub PR' }).click();
   const panel = page.getByRole('region', { name: 'GitHub pull request' });
   await panel.getByText('Private repository? Add a read-only token').click();
@@ -198,7 +206,7 @@ async function compareCode(page: Page, modified: string) {
 
 test('secret notice: credential blocks the review', async ({ page }) => {
   await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   const review = await compareCode(page, `const token = "${TOKEN}";\n`);
   await expect(review.getByText('The changed code contains a credential')).toBeVisible();
   await expect(review).not.toContainText(TOKEN);
@@ -208,7 +216,7 @@ test('secret notice: credential blocks the review', async ({ page }) => {
 
 test('secret notice: confirm with the keyboard, then review', async ({ page }) => {
   await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   const review = await compareCode(page, POSSIBLE);
   const confirm = review.getByRole('checkbox', { name: /they are not real secrets/ });
   const button = review.getByRole('button', { name: 'Review with AI' });
@@ -228,9 +236,18 @@ test('secret notice: confirm with the keyboard, then review', async ({ page }) =
 
 test.describe('phone width', () => {
   test.use({ viewport: { width: 390, height: 844 } });
+  test('landing page fits the screen', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await bothThemes(page, 'phone landing');
+  });
+
   test('start screen and folder notice', async ({ page }) => {
     await interceptApi(page, [reviewResult()]);
-    await page.goto('/');
+    await page.goto('/app');
     await page.getByRole('button', { name: 'Project folder (preview)' }).click();
     await expect(page.getByText('Project folders need a desktop browser')).toBeVisible();
     await bothThemes(page, 'phone');
@@ -238,7 +255,7 @@ test.describe('phone width', () => {
 
   test('secret notice fits the screen', async ({ page }) => {
     await interceptApi(page, [reviewResult()]);
-    await page.goto('/');
+    await page.goto('/app');
     const review = await compareCode(page, POSSIBLE);
     await expect(review.getByRole('checkbox', { name: /they are not real secrets/ })).toBeVisible();
     // No horizontal scrolling at phone width.

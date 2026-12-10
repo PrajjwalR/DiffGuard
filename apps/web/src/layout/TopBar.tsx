@@ -1,6 +1,7 @@
 import { PROVIDER_LABEL } from '@ai-code-reviewer/shared';
 import type { AiCredentials } from '../byok/key-store';
 import { Moon, Sun } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { BRAND, BrandMark } from '../brand';
 import type { HealthState } from '../hooks/useHealth';
 import { providerLabel } from '../hooks/useHealth';
@@ -89,6 +90,7 @@ export function TopBar({
   onToggleTheme,
   credentials = null,
   onOpenKeySettings,
+  account,
 }: {
   health: HealthState;
   theme: Theme;
@@ -96,11 +98,15 @@ export function TopBar({
   /** The user's own key, when the server uses user keys (ADR-057). */
   credentials?: AiCredentials | null;
   onOpenKeySettings?: (() => void) | undefined;
+  /** The signed-in user's menu (ADR-059). */
+  account?: ReactNode;
 }) {
   return (
     <header className={styles.topbar}>
       <div className={styles.brand}>
-        <BrandMark />
+        <a href="/" className={styles.home} aria-label={`${BRAND.name} home`}>
+          <BrandMark />
+        </a>
         {/* The page's only level-one heading; screen readers always hear the full name. */}
         <h1 className={styles.name}>
           <span className={styles.full}>{BRAND.name}</span>
@@ -122,6 +128,7 @@ export function TopBar({
         >
           {theme === 'dark' ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
         </IconButton>
+        {account}
       </div>
     </header>
   );

@@ -2,8 +2,11 @@ import type { AiProvider } from '@ai-code-reviewer/review-engine';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { AppConfig } from './config.js';
 import { registerErrorHandling } from './errors.js';
-import { registerAbuseLimits } from './abuse-limits.js';
+import { registerAiLimits, registerClientLimit } from './abuse-limits.js';
 import type { AbuseLimits } from './abuse-limits.js';
+import { registerAuth } from './auth.js';
+import type { TokenVerifier } from './auth.js';
+import type { RateLimitStore } from './rate-limit-store.js';
 import { registerHostCheck } from './host-check.js';
 import { cspForBuild, registerSecurityHeaders, registerWebApp } from './hosting.js';
 import { registerCompareRoutes } from './routes/compare.js';
@@ -28,6 +31,13 @@ export interface AppDependencies {
   retryBaseDelayMs?: number;
   /** Host names accepted besides loopback (ADR-056), e.g. a configured `HOST`. */
   allowedHosts?: readonly string[];
+  /**
+   * `false` turns the loopback host check off, for platforms that route by host name
+   * themselves (Vercel, ADR-062). Default on.
+   */
+  hostCheck?: boolean;
+  /** Firebase ID token verification (ADR-060). Absent: no accounts (local development). */
+  auth?: TokenVerifier;
   /** Provider and model reported by `GET /api/health` so the UI can show them. */
   aiStatus?: AiStatus;
   /** Public hosting (ADR-058). Absent in most tests. */
@@ -37,8 +47,12 @@ export interface AppDependencies {
     /** Behind a TLS-terminating proxy: trust `X-Forwarded-*` for client IP and protocol. */
     trustProxy?: boolean;
     limits?: AbuseLimits;
+    /** Where AI limits are counted (ADR-061); in memory per instance by default. */
+    rateLimitStore?: RateLimitStore;
     /** Whole-request time limit (slow clients included); 0 disables it. */
     requestTimeoutMs?: number;
+    /** Firebase auth domain for the CSP of the served web app (popup sign-in). */
+    firebaseAuthDomain?: string | undefined;
   };
 }
 
@@ -71,10 +85,20 @@ export function buildApp(
     ? createUserKeyResolver(userKeys)
     : () => dependencies.reviewProvider ?? null;
 
+  // The verified caller (ADR-060); stays `null` without accounts and on public routes.
+  app.decorateRequest('user', null);
   registerErrorHandling(app);
-  registerHostCheck(app, dependencies.allowedHosts);
-  if (hosting.limits) registerAbuseLimits(app, hosting.limits);
-  registerSecurityHeaders(app, hosting.webDistDir ? cspForBuild(hosting.webDistDir) : null);
+  if (dependencies.hostCheck !== false) registerHostCheck(app, dependencies.allowedHosts);
+  // Order matters: flood guard, then the signed-in user, then limits per user.
+  if (hosting.limits) registerClientLimit(app, hosting.limits.perMinute);
+  if (dependencies.auth) registerAuth(app, dependencies.auth);
+  if (hosting.limits) registerAiLimits(app, hosting.limits, hosting.rateLimitStore);
+  registerSecurityHeaders(
+    app,
+    hosting.webDistDir
+      ? cspForBuild(hosting.webDistDir, { firebaseAuthDomain: hosting.firebaseAuthDomain })
+      : null,
+  );
   if (hosting.webDistDir) registerWebApp(app, hosting.webDistDir);
   registerHealthRoutes(app, dependencies.aiStatus);
   registerCompareRoutes(app);

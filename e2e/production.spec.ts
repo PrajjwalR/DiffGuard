@@ -50,7 +50,7 @@ test('serves the app with a strict CSP and security headers, and nothing violate
   page,
 }) => {
   const violations = await watchCsp(page);
-  const response = await page.goto('/');
+  const response = await page.goto('/app');
   const headers = response?.headers() ?? {};
   expect(headers['content-security-policy']).toContain("default-src 'self'");
   expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
@@ -64,12 +64,29 @@ test('serves the app with a strict CSP and security headers, and nothing violate
   expect(violations).toEqual([]);
 });
 
+test('the landing page leads to the reviewer (no accounts here) under the same CSP', async ({
+  page,
+}) => {
+  const violations = await watchCsp(page);
+  const response = await page.goto('/');
+  expect(response?.headers()['content-security-policy']).toContain("default-src 'self'");
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Review code changes');
+  await page.getByRole('banner').getByRole('link', { name: 'Open app' }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeVisible();
+  // A reload of a client-side page gets the app from the server.
+  const reload = await page.reload();
+  expect(reload?.status()).toBe(200);
+  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeVisible();
+  expect(violations).toEqual([]);
+});
+
 test('Bring Your Own Key: check, choose a model, review, and the key reaches only the provider', async ({
   page,
   request,
 }) => {
   const violations = await watchCsp(page);
-  await page.goto('/');
+  await page.goto('/app');
   await compare(page);
   const review = page.getByRole('region', { name: 'AI review' });
   await expect(review.getByRole('button', { name: 'Review with AI' })).toBeDisabled();
@@ -107,7 +124,7 @@ test('Bring Your Own Key: check, choose a model, review, and the key reaches onl
 });
 
 test('a rejected key is explained and never kept', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/app');
   const dialog = await addKey(page, 'test-key-wrong-not-real-9999');
   await expect(dialog.getByText(/The provider rejected this API key/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Use this key' })).toHaveCount(0);
@@ -116,7 +133,7 @@ test('a rejected key is explained and never kept', async ({ page }) => {
 });
 
 test('the key settings dialog meets WCAG 2.1 AA in both themes', async ({ page, browserName }) => {
-  await page.goto('/');
+  await page.goto('/app');
   const dialog = await addKey(page);
   await expect(dialog.getByText(/The key works/)).toBeVisible();
   for (const theme of ['dark', 'light']) {
@@ -153,7 +170,7 @@ test('project folder scanning (web worker) works under the CSP', async ({ page }
   const shop = createShopFolder();
   try {
     const violations = await watchCsp(page);
-    await page.goto('/');
+    await page.goto('/app');
     await page.getByLabel('Original (version A)').fill(CART_A);
     await page.getByLabel('Modified (version B)').fill(CART_B);
     await page.getByLabel(/File name/).fill('src/cart.ts');
@@ -175,7 +192,7 @@ test('Git history (its worker and libraries) works under the CSP', async ({
   const repo = createGitRepo();
   try {
     const violations = await watchCsp(page);
-    await page.goto('/');
+    await page.goto('/app');
     await page.getByRole('button', { name: 'Project folder (preview)' }).click();
     await page.getByLabel('Choose a project folder').setInputFiles(repo.dir);
     const panel = page.getByRole('region', { name: 'Git history' });
@@ -196,7 +213,7 @@ test('Git history (its worker and libraries) works under the CSP', async ({
 
 test('the privacy page is linked, readable, and within the CSP', async ({ page }) => {
   const violations = await watchCsp(page);
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByRole('button', { name: /Add your API key$/ }).click();
   await expect(
     page.getByRole('dialog').getByRole('link', { name: 'How your code and key are handled' }),

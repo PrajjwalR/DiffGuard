@@ -2,14 +2,44 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
+import { WEB_APP_PATHS } from '@ai-code-reviewer/shared';
 import type { FastifyInstance } from 'fastify';
 
 /**
  * Public hosting (ADR-058): the API serves the built web app from the same
  * origin (no CORS), and every response carries security headers. The Content
  * Security Policy allows only this origin, GitHub's API (pull requests are
- * read in the browser), and the one inline script of `index.html` by hash.
+ * read in the browser), the one inline script of `index.html` by hash, and,
+ * with accounts (ADR-060), what Firebase Authentication needs in the browser.
+ * The same policy is written into the Vercel configuration (ADR-062).
  */
+
+export interface CspOptions {
+  /** The Firebase auth domain (`<project>.firebaseapp.com`); adds Firebase sign-in sources. */
+  firebaseAuthDomain?: string | undefined;
+}
+
+/** A bare host name, so a configured value can never inject other CSP directives. */
+function hostSource(value: string): string {
+  const host = value.trim().toLowerCase();
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/.test(host)) {
+    throw new Error(`Invalid Firebase auth domain for the CSP: ${JSON.stringify(value)}`);
+  }
+  return `https://${host}`;
+}
+
+/**
+ * Sources Firebase Authentication uses from the browser: the Identity Toolkit
+ * and Secure Token APIs (sign-in, token refresh), Google's script loader for
+ * the sign-in pop-up, and the auth domain's helper frame.
+ */
+export function firebaseCspSources(authDomain: string) {
+  return {
+    script: ['https://apis.google.com'],
+    connect: ['https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'],
+    frame: [hostSource(authDomain)],
+  };
+}
 
 /** SHA-256 hashes of the inline `<script>` blocks of the built page, for the CSP. */
 export function inlineScriptHashes(html: string): string[] {
@@ -22,16 +52,24 @@ export function inlineScriptHashes(html: string): string[] {
   return hashes;
 }
 
-export function contentSecurityPolicy(scriptHashes: readonly string[]): string {
+export function contentSecurityPolicy(
+  scriptHashes: readonly string[],
+  options: CspOptions = {},
+): string {
+  const firebase = options.firebaseAuthDomain
+    ? firebaseCspSources(options.firebaseAuthDomain)
+    : { script: [], connect: [], frame: [] };
+  const list = (...items: string[]) => items.filter(Boolean).join(' ');
   return [
     "default-src 'self'",
-    `script-src 'self' ${scriptHashes.join(' ')}`.trim(),
+    list("script-src 'self'", ...scriptHashes, ...firebase.script),
     // CSS files only; `style` attributes (sizes, positions) are allowed, `<style>` blocks are not.
     "style-src 'self'",
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
-    "connect-src 'self' https://api.github.com",
+    list("connect-src 'self' https://api.github.com", ...firebase.connect),
+    ...(firebase.frame.length > 0 ? [list("frame-src 'self'", ...firebase.frame)] : []),
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
@@ -41,18 +79,23 @@ export function contentSecurityPolicy(scriptHashes: readonly string[]): string {
   ].join('; ');
 }
 
-/** Headers for every response; `Strict-Transport-Security` only over HTTPS. */
+/**
+ * Headers for every response; `Strict-Transport-Security` only over HTTPS.
+ * `Cross-Origin-Opener-Policy` allows pop-ups: Google sign-in talks to its
+ * pop-up window (ADR-060); pages that open this one still lose their handle.
+ */
+export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy':
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+};
 export function registerSecurityHeaders(app: FastifyInstance, csp: string | null): void {
   app.addHook('onSend', (request, reply, payload, done) => {
-    reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('Referrer-Policy', 'no-referrer');
-    reply.header('X-Frame-Options', 'DENY');
-    reply.header('Cross-Origin-Opener-Policy', 'same-origin');
-    reply.header('Cross-Origin-Resource-Policy', 'same-origin');
-    reply.header(
-      'Permissions-Policy',
-      'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
-    );
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
     if (csp) reply.header('Content-Security-Policy', csp);
     if (request.protocol === 'https') {
       reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -79,10 +122,17 @@ export function registerWebApp(app: FastifyInstance, distDir: string): void {
       );
     },
   });
+  // Client-side pages (ADR-059): a reload or a shared link gets the app, which shows the page.
+  for (const path of WEB_APP_PATHS) {
+    app.get(path, (_request, reply) => {
+      reply.header('Cache-Control', 'no-cache');
+      return reply.sendFile('index.html');
+    });
+  }
 }
 
 /** Reads the built page and returns its CSP. Throws if the build is missing. */
-export function cspForBuild(distDir: string): string {
+export function cspForBuild(distDir: string, options: CspOptions = {}): string {
   const html = readFileSync(join(distDir, 'index.html'), 'utf8');
-  return contentSecurityPolicy(inlineScriptHashes(html));
+  return contentSecurityPolicy(inlineScriptHashes(html), options);
 }

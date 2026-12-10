@@ -143,3 +143,4 @@ export {
   type SecretConfidence,
   type SecretFinding,
 } from './secrets.js';
+export { WEB_APP_PATHS } from './pages.js';

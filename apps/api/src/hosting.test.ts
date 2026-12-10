@@ -55,6 +55,25 @@ describe('Content Security Policy', () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).not.toMatch(/unsafe-eval|script-src[^;]*unsafe-inline/);
+    expect(csp).not.toContain('frame-src');
+  });
+
+  it('adds only what Firebase sign-in needs when accounts are on (ADR-060)', () => {
+    const csp = contentSecurityPolicy(["'sha256-abc'"], {
+      firebaseAuthDomain: 'diffguard-demo.firebaseapp.com',
+    });
+    expect(csp).toContain("script-src 'self' 'sha256-abc' https://apis.google.com");
+    expect(csp).toContain(
+      "connect-src 'self' https://api.github.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
+    );
+    expect(csp).toContain("frame-src 'self' https://diffguard-demo.firebaseapp.com");
+    expect(csp).not.toMatch(/unsafe-eval|script-src[^;]*unsafe-inline/);
+  });
+
+  it('refuses an auth domain that could inject other directives', () => {
+    expect(() =>
+      contentSecurityPolicy([], { firebaseAuthDomain: "x.com; script-src 'unsafe-inline'" }),
+    ).toThrow('Invalid Firebase auth domain');
   });
 });
 
@@ -69,10 +88,23 @@ describe('serving the web app', () => {
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['x-frame-options']).toBe('DENY');
     expect(response.headers['referrer-policy']).toBe('no-referrer');
-    expect(response.headers['cross-origin-opener-policy']).toBe('same-origin');
+    // Google sign-in needs its pop-up window (ADR-060).
+    expect(response.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
     expect(response.headers['cache-control']).toBe('no-cache');
     expect(response.headers['strict-transport-security']).toBeUndefined();
   });
+
+  it.each(['/app', '/login', '/signup', '/reset-password', '/verify-email'])(
+    'serves the app for the client-side page %s (reload or shared link)',
+    async (url) => {
+      const app = hosted();
+      const response = await app.inject({ method: 'GET', url });
+      await app.close();
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain('<!doctype html>');
+      expect(response.headers['content-security-policy']).toContain("default-src 'self'");
+    },
+  );
 
   it('caches hashed assets for a year', async () => {
     const app = hosted();
@@ -130,6 +162,7 @@ describe('abuse limits', () => {
   const limits = (overrides: Partial<AbuseLimits> = {}): AbuseLimits => ({
     perMinute: 1000,
     aiPerMinute: 1000,
+    aiPerDay: 1000,
     maxConcurrentAi: 100,
     ...overrides,
   });

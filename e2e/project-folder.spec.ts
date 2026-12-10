@@ -55,7 +55,7 @@ test('scans a folder in the browser, suggests related files, and sends nothing',
 }) => {
   const errors = watchErrors(page);
   const api = await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   await enterChange(page);
   await selectFolder(page);
 
@@ -109,7 +109,7 @@ test('reviews with the repository map, then adds a requested file and reviews ag
     ]),
     reviewResult(),
   ]);
-  await page.goto('/');
+  await page.goto('/app');
   await enterChange(page);
   await selectFolder(page);
 
@@ -150,7 +150,7 @@ test('reviews with the repository map, then adds a requested file and reviews ag
 
 test('the file tree works with the keyboard', async ({ page }) => {
   await interceptApi(page, [reviewResult()]);
-  await page.goto('/');
+  await page.goto('/app');
   await enterChange(page);
   await selectFolder(page);
   await page.getByRole('button', { name: 'Clear selection' }).click();
@@ -177,7 +177,7 @@ test.describe('on a phone-sized screen', () => {
     page,
   }) => {
     await interceptApi(page, [reviewResult()]);
-    await page.goto('/');
+    await page.goto('/app');
     await page.getByRole('button', { name: 'Project folder (preview)' }).click();
     await expect(page.getByText('Project folders need a desktop browser')).toBeVisible();
     const overflow = await page.evaluate(
