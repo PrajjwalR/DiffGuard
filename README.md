@@ -1,8 +1,9 @@
 # DiffGuard
 
 AI-assisted code change review. DiffGuard compares two versions of your code, shows a
-structured diff, and asks an AI model (Google Gemini or Anthropic Claude) for a bug-focused,
-evidence-based review: likely bugs and regressions, each with its location, the code that
+structured diff, and asks an AI model from the provider you choose (OpenAI, Anthropic Claude,
+Google Gemini, OpenRouter, DeepSeek, xAI Grok, Mistral AI, Groq, Together AI, or Fireworks AI)
+for a bug-focused, evidence-based review: likely bugs and regressions, each with its location, the code that
 proves it, its impact, and a fix direction. It can take related files, a local project folder,
 Git history, or a GitHub pull request as context, and every finding can be investigated further.
 
@@ -23,10 +24,13 @@ Firefox, and WebKit pass. Headings such as "Phase 4" refer to the development ro
   reset a password, and delete the account (after confirming your identity). Accounts use
   Firebase Authentication; the API verifies the Firebase ID token on every request except
   `/api/health`. An account holds only your email and sign-in method: no code, reviews, or keys.
-- **Bring Your Own Key (Phase 10):** on a public deployment, each user adds their own Gemini or
-  Anthropic key in **AI provider settings**, checks it (free), and picks a model. The key stays
-  in the tab's memory, travels only with AI requests, and is never stored or logged; users pay
-  their provider directly. See the in-app **privacy page** (`/privacy.html`).
+- **Bring Your Own Key (Phases 10 and 12):** on a public deployment, each user adds their own
+  key for any of ten providers in **AI provider settings**, checks it (free: it only lists the
+  key's models), and picks a model from the provider's live model list or types a model ID.
+  Several providers' keys can be held at once and switched between. Keys stay in the tab's
+  memory, travel only with AI requests, and are never stored or logged; users pay their
+  provider directly. See [docs/PROVIDERS.md](docs/PROVIDERS.md) (where to get each key,
+  provider-specific limitations) and the in-app **privacy page** (`/privacy.html`).
 - **Compare (Phase 1):** paste two versions of a file and get a structured, line-numbered diff.
 - **AI review (Phase 2):** click **Review with AI** to get a bug-focused, evidence-based review of
   the change, with severity, location, evidence, impact, and fix direction for each finding.
@@ -219,14 +223,17 @@ in the emulator shows a test account picker. Real projects: see
 
 There are two key modes (`AI_KEY_SOURCE`, ADR-057):
 
-- **`user` (public deployments):** every user brings their own key in the app; the server holds
-  no key and refuses to start with one. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **`user` (public deployments):** every user brings their own key in the app, for any of the
+  ten providers in [docs/PROVIDERS.md](docs/PROVIDERS.md); the server holds no key and refuses
+  to start with one. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). For local development set
+  `AI_KEY_SOURCE=user` in `apps/api/.env` to use the same in-app key settings.
 - **`server` (default, local use):** one key in `apps/api/.env` pays for every review, as
   described below.
 
 In server mode, AI review needs an API key for the selected provider **on the server only**. It
-is never sent to the browser. Two providers exist: `anthropic` (default) and `gemini` (Google; has a free tier,
-handy for testing, but Google may use free-tier data to improve its products).
+is never sent to the browser. Server keys support two providers: `anthropic` (default) and
+`gemini` (Google; has a free tier, handy for testing, but Google may use free-tier data to
+improve its products). The other eight providers are available with user keys.
 Without one, everything else works and `POST /api/review` returns `503 AI_REVIEW_NOT_CONFIGURED`.
 
 1. Get a key at <https://console.anthropic.com>.
@@ -390,8 +397,10 @@ start it and a local API **without any AI provider**, and answer review requests
 browser, so they never call a paid AI API.
 
 **Tests never call a paid AI API.** The review engine is tested with in-memory fake providers,
-the API routes with an injected fake provider, and the Anthropic adapter with the real SDK over
-a fake `fetch`, so you can run the full suite without an API key.
+the API routes with an injected fake provider, the Anthropic adapter with the real SDK over
+a fake `fetch`, the Gemini and OpenAI-compatible adapters and model discovery with canned
+responses, and Bring Your Own Key end to end against a local fake provider server, so you can
+run the full suite without an API key.
 
 ## Documentation
 
@@ -401,6 +410,7 @@ a fake `fetch`, so you can run the full suite without an API key.
 - [Browser testing checklist](docs/BROWSER_TESTING.md)
 - [Evaluation results](docs/EVALUATION.md)
 - [Release readiness](docs/RELEASE_READINESS.md)
+- [AI providers](docs/PROVIDERS.md)
 - [Deployment](docs/DEPLOYMENT.md)
 - [Privacy](docs/PRIVACY.md)
 - [Privacy (in-app page source)](apps/web/public/privacy.html)

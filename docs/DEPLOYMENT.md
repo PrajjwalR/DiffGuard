@@ -15,7 +15,7 @@ optional shared rate-limit store (Upstash Redis) has a free tier but needs its o
 Browser ──HTTPS──▶ Vercel ─┬─ static files        the web app: / landing, /app reviewer, sign-in pages
                            └─ /api/* ──▶ one Node.js function (Fastify, stateless)
                                           ├─ verifies the Firebase ID token (Google's public keys)
-                                          └──HTTPS──▶ Gemini or Anthropic, with the user's own key
+                                          └──HTTPS──▶ the user's chosen AI provider (one of ten), with the user's own key
 Browser ──HTTPS──▶ Firebase Authentication   (sign-up, sign-in, tokens; Firebase client SDK)
 Browser ──HTTPS──▶ api.github.com            (pull requests, read-only, optional token; never via us)
 ```
@@ -106,7 +106,9 @@ Never create or download a service-account key for DiffGuard: nothing needs one.
    | `LOG_LEVEL`                        | `info` (default) or `warn`              | Function logs never contain code, keys, or tokens                 |
 
    Must stay **unset**: `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` (the function refuses to start),
-   `FIREBASE_AUTH_EMULATOR_HOST` (refused on Vercel), `AI_KEY_SOURCE` (defaults to `user`).
+   `FIREBASE_AUTH_EMULATOR_HOST` and every `*_BASE_URL` provider override (refused on Vercel),
+   `AI_KEY_SOURCE` (defaults to `user`). Supporting ten providers (ADR-063) needs no new
+   variables: users bring their own keys for each.
    `FIREBASE_PROJECT_ID` is optional and must equal `VITE_FIREBASE_PROJECT_ID` if set.
    `ALLOWED_HOSTS`, `TRUST_PROXY`, `HOST`, `PORT`, and `WEB_DIST_DIR` do not apply on Vercel.
 
@@ -163,7 +165,8 @@ Never create or download a service-account key for DiffGuard: nothing needs one.
 - [ ] Firebase: Email/Password and Google enabled; production domain authorized; email
       enumeration protection on; no service-account key created.
 - [ ] Vercel: the four `VITE_FIREBASE_*` variables set; no `GEMINI_API_KEY`,
-      `ANTHROPIC_API_KEY`, or `FIREBASE_AUTH_EMULATOR_HOST`.
+      `ANTHROPIC_API_KEY`, `FIREBASE_AUTH_EMULATOR_HOST`, or any `*_BASE_URL` provider override
+      (the function refuses to start with one).
 - [ ] `node scripts/smoke-test.mjs https://<your-domain>`: all checks pass.
 - [ ] Manual check (step 2.6) done, test accounts deleted.
 - [ ] Privacy page reviewed for your setup (log retention, Upstash if used).

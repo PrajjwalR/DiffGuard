@@ -1016,6 +1016,47 @@ else was considered. Superseded decisions stay in the log with their status upda
   development and the self-hosted server are unchanged. The Dockerfile remains as a
   no-accounts self-hosting reference; it is not part of the Vercel deployment.
 
+## ADR-063: Ten Bring Your Own Key providers; one adapter for the OpenAI-compatible protocol
+
+- **Date:** 2026-12-14 · **Status:** Accepted (owner direction: a multi-provider public
+  launch with OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, xAI, Mistral, Groq, Together AI,
+  and Fireworks AI; Ollama only if it fits cleanly)
+- **Options considered:**
+  - _A vendor SDK per provider._ Eight more dependencies with their own retry and timeout
+    behaviour, all doing the same HTTP call.
+  - _One "generic OpenAI" adapter for everyone._ Hides real differences: OpenAI, xAI, Mistral,
+    and OpenRouter accept a strict JSON schema; Together AI and Fireworks AI accept JSON mode with
+    a schema; DeepSeek and Groq only guarantee JSON. Model lists differ in shape and filters.
+  - _Chosen: one plain-`fetch` Chat Completions adapter configured per provider._ Each provider
+    has a catalog entry (`apps/api/src/providers/catalog.ts`) recording, from its documentation:
+    base URL, structured-output mode, token parameter (`max_completion_tokens` for OpenAI),
+    output cap, extra body fields (OpenRouter `require_parameters`), how the key is proved, and
+    which listed models can answer a chat request with JSON. Anthropic and Gemini keep their
+    dedicated adapters.
+- **Decision:**
+  - `USER_PROVIDERS` grows to ten. The request contract is unchanged: provider, key, and model
+    travel in the `x-ai-*` headers only. Model IDs may contain `/` (OpenRouter, Together,
+    Fireworks); each segment must start with a letter or digit, so `..` is impossible.
+  - Providers other than Gemini and Anthropic have no server default model: a request without a
+    model is refused (`INVALID_MODEL`) instead of guessing an ID that may be retired.
+  - In JSON-mode providers the schema is appended to the system prompt as an `<output_format>`
+    block. This is transport, not a prompt version change: the review and investigation
+    instructions are untouched, and every answer is still validated by the engine.
+  - New provider error kind `quota` → `PROVIDER_QUOTA_EXCEEDED` (402 with user keys), so an
+    empty balance is not reported as a wrong key.
+  - Model discovery is live; up to 400 models are returned (OpenRouter lists hundreds), the UI
+    filters long lists, and a hand-typed model ID is allowed without claiming it works.
+  - The browser keeps at most one key per provider, in tab memory only, with one active; users
+    switch providers without re-entering keys. Sign-out, account deletion, and reload forget
+    all of them.
+  - Ollama is not implemented: the server, not the browser, calls providers, so a hosted
+    server cannot reach a user's `localhost`, and accepting user-supplied endpoints would allow
+    server-side request forgery (`docs/PROVIDERS.md`).
+- **Consequences:** No new dependencies. Server-key mode (`AI_KEY_SOURCE=server`) still supports
+  only Anthropic and Gemini. Each new provider has a `*_BASE_URL` override for tests and
+  proxies. Adapters are verified against documentation and mocked responses only; live checks
+  with real accounts are a manual, owner-approved step.
+
 ## Phase 4 limits (owner decisions D5, D7, D8, point 2)
 
 Recorded for reference; implemented in later stages. Review limits stay at 20 files and
