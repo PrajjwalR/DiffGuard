@@ -60,6 +60,7 @@ export interface ProviderInfo {
 const KEY_ERROR_CODES = new Set([
   'API_KEY_REQUIRED',
   'PROVIDER_AUTH_FAILED',
+  'PROVIDER_QUOTA_EXCEEDED',
   'PROVIDER_REQUEST_REJECTED',
 ]);
 

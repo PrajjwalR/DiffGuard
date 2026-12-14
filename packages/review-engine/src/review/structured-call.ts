@@ -58,6 +58,10 @@ const PROVIDER_ERROR_TO_REVIEW: Readonly<
     'PROVIDER_AUTH_FAILED',
     'The AI provider rejected the server credentials. Check the API key configured on the server.',
   ],
+  quota: [
+    'PROVIDER_QUOTA_EXCEEDED',
+    'The AI provider account has no credit or quota left. Add credit with the provider and try again.',
+  ],
   rate_limited: [
     'RATE_LIMITED',
     'The AI provider is rate limiting requests. Wait a moment and try again.',

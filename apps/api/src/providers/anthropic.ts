@@ -52,6 +52,10 @@ export function toProviderError(error: unknown): unknown {
   }
   if (error instanceof Anthropic.RateLimitError)
     return wrap('rate_limited', 'Anthropic API rate limit');
+  // An empty prepaid balance is a 400 with a recognisable message, not a bad request.
+  if (error instanceof Anthropic.BadRequestError && /credit balance/i.test(error.message)) {
+    return wrap('quota', 'Anthropic account has no credit left');
+  }
   if (
     error instanceof Anthropic.BadRequestError ||
     error instanceof Anthropic.NotFoundError ||

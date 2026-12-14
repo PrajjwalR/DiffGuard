@@ -21,6 +21,14 @@ describe('Vercel configuration', () => {
     ).toThrow('AI_REVIEW_TIMEOUT_MS');
   });
 
+  it('refuses provider endpoint overrides, which would redirect users’ keys (ADR-063)', () => {
+    for (const name of ['GEMINI_BASE_URL', 'OPENAI_BASE_URL', 'FIREWORKS_BASE_URL']) {
+      expect(() =>
+        loadConfig({ ...VERCEL_ENV, AI_KEY_SOURCE: 'user', [name]: 'https://proxy.example' }),
+      ).toThrow(name);
+    }
+  });
+
   it('needs both Upstash settings or neither', () => {
     expect(() => loadConfig({ UPSTASH_REDIS_REST_URL: 'https://example.upstash.io' })).toThrow(
       'UPSTASH_REDIS_REST_TOKEN',

@@ -50,6 +50,7 @@ const PUBLIC_CODE: Partial<Record<ReviewErrorCode, string>> = {
 const HTTP_STATUS: Readonly<Record<ReviewErrorCode, number>> = {
   PROVIDER_NOT_CONFIGURED: 503,
   PROVIDER_AUTH_FAILED: 502,
+  PROVIDER_QUOTA_EXCEEDED: 502,
   RATE_LIMITED: 429,
   PROVIDER_UNAVAILABLE: 503,
   TIMEOUT: 504,
@@ -65,6 +66,10 @@ const USER_KEY_ERRORS: Partial<Record<ReviewErrorCode, [number, string]>> = {
   PROVIDER_AUTH_FAILED: [
     401,
     'The AI provider rejected your API key. Check or replace it in AI provider settings.',
+  ],
+  PROVIDER_QUOTA_EXCEEDED: [
+    402,
+    'Your AI provider account has no credit or quota left. Add credit with your provider, or switch to another key in AI provider settings.',
   ],
   PROVIDER_REQUEST_REJECTED: [
     400,

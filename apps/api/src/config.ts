@@ -29,6 +29,20 @@ const positiveInt = (fallback: number, max: number) =>
 /** The Vercel function's `maxDuration` is 300 s; a review must finish well before that. */
 export const VERCEL_MAX_AI_TIMEOUT_MS = 270_000;
 
+/** Provider endpoint overrides, for tests with a local fake provider or a corporate proxy. */
+const PROVIDER_BASE_URL_VARIABLES = [
+  'GEMINI_BASE_URL',
+  'ANTHROPIC_BASE_URL',
+  'OPENAI_BASE_URL',
+  'OPENROUTER_BASE_URL',
+  'DEEPSEEK_BASE_URL',
+  'XAI_BASE_URL',
+  'MISTRAL_BASE_URL',
+  'GROQ_BASE_URL',
+  'TOGETHER_BASE_URL',
+  'FIREWORKS_BASE_URL',
+] as const;
+
 const configSchema = z
   .object({
     HOST: z.string().min(1).default('127.0.0.1'),
@@ -55,7 +69,10 @@ const configSchema = z
      *  - user: Bring Your Own Key; each request carries the user's key, used once and never stored.
      */
     AI_KEY_SOURCE: z.enum(['server', 'user']).default('server'),
-    /** AI provider used for reviews (server keys), or the provider suggested first (user keys). */
+    /**
+     * AI provider used for reviews with a server key, and the provider suggested first when
+     * users bring their own keys (users can choose any of the ten; ADR-063).
+     */
     AI_PROVIDER: z.enum(['anthropic', 'gemini']).default('anthropic'),
     /** Without the selected provider's key the API still runs; only `POST /api/review` reports it is not configured. */
     ANTHROPIC_API_KEY: optionalString,
@@ -104,6 +121,14 @@ const configSchema = z
     /** Provider endpoints, for tests with a local fake provider or a corporate proxy. */
     GEMINI_BASE_URL: optionalString,
     ANTHROPIC_BASE_URL: optionalString,
+    OPENAI_BASE_URL: optionalString,
+    OPENROUTER_BASE_URL: optionalString,
+    DEEPSEEK_BASE_URL: optionalString,
+    XAI_BASE_URL: optionalString,
+    MISTRAL_BASE_URL: optionalString,
+    GROQ_BASE_URL: optionalString,
+    TOGETHER_BASE_URL: optionalString,
+    FIREWORKS_BASE_URL: optionalString,
   })
   .superRefine((config, ctx) => {
     if (Boolean(config.UPSTASH_REDIS_REST_URL) !== Boolean(config.UPSTASH_REDIS_REST_TOKEN)) {
@@ -142,6 +167,17 @@ const configSchema = z
           path: ['AI_KEY_SOURCE'],
           message: 'must be "user" on Vercel (Bring Your Own Key)',
         });
+      }
+      // A provider endpoint override would send every user's key to another host (ADR-063).
+      for (const name of PROVIDER_BASE_URL_VARIABLES) {
+        if (config[name]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message:
+              "must be unset on Vercel (it would redirect users' keys; tests and proxies only)",
+          });
+        }
       }
       if (config.AI_REVIEW_TIMEOUT_MS > VERCEL_MAX_AI_TIMEOUT_MS) {
         ctx.addIssue({

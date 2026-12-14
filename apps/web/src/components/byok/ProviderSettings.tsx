@@ -1,20 +1,27 @@
 import { PROVIDER_LABEL, USER_PROVIDERS } from '@ai-code-reviewer/shared';
 import type { ProviderModel, UserProvider } from '@ai-code-reviewer/shared';
-import { CircleCheck, Eye, EyeOff, KeyRound, LoaderCircle, Lock, Trash2, X } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  Info,
+  KeyRound,
+  LoaderCircle,
+  Lock,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { ApiClientError, checkProviderKey } from '../../api/client';
-import { aiKeyStore, useAiCredentials } from '../../byok/key-store';
+import { aiKeyStore, useAiKeys } from '../../byok/key-store';
+import { PROVIDER_DISPLAY, isModelId, pickModel } from '../../byok/providers';
+import { Badge } from '../../ui/Badge';
 import { Button, IconButton } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
-import { SegmentedControl } from '../../ui/SegmentedControl';
+import { ModelPicker } from './ModelPicker';
 import styles from './ProviderSettings.module.css';
-
-/** Where each provider's users create a key. */
-const KEY_PAGE: Readonly<Record<UserProvider, string>> = {
-  gemini: 'https://aistudio.google.com/apikey',
-  anthropic: 'https://console.anthropic.com/settings/keys',
-};
 
 type CheckState =
   | { kind: 'idle' }
@@ -22,17 +29,26 @@ type CheckState =
   | { kind: 'ok'; models: readonly ProviderModel[] }
   | { kind: 'error'; message: string };
 
-/** The model to preselect: the server's suggestion if the key can use it, else a fast one. */
-function pickModel(models: readonly ProviderModel[], suggested: string | null): string {
-  if (suggested && models.some((model) => model.id === suggested)) return suggested;
-  return models.find((model) => /flash|sonnet/i.test(model.id))?.id ?? models[0]?.id ?? '';
+/** The provider's monogram, the same shape for every provider (no third-party logos). */
+export function ProviderIcon({
+  provider,
+  size = 'md',
+}: {
+  provider: UserProvider;
+  size?: 'sm' | 'md';
+}) {
+  return (
+    <span className={`${styles.icon} ${styles[`icon-${size}`]}`} aria-hidden>
+      {PROVIDER_DISPLAY[provider].monogram}
+    </span>
+  );
 }
 
 /**
- * AI provider settings for Bring Your Own Key (ADR-057): choose a provider,
- * check a key (listing its models, free), pick a model, and use, change, or
- * remove the key. The key lives in this tab's memory only and is never shown
- * again once it is in use.
+ * AI provider settings for Bring Your Own Key (ADR-057, ADR-063): choose one
+ * of ten providers, check a key (listing its models, free), pick a model, and
+ * use, switch, replace, or remove keys. Keys live in this tab's memory only and
+ * are never shown again once added.
  */
 export function ProviderSettings({
   suggested,
@@ -42,10 +58,8 @@ export function ProviderSettings({
   suggested: { provider: UserProvider; model: string } | null;
   onClose: () => void;
 }) {
-  const credentials = useAiCredentials();
-  const [provider, setProvider] = useState<UserProvider>(
-    credentials?.provider ?? suggested?.provider ?? 'gemini',
-  );
+  const { keys, active } = useAiKeys();
+  const [provider, setProvider] = useState<UserProvider>(active ?? suggested?.provider ?? 'gemini');
   const [key, setKey] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [check, setCheck] = useState<CheckState>({ kind: 'idle' });
@@ -57,7 +71,10 @@ export function ProviderSettings({
   const titleId = useId();
   const keyId = useId();
   const keyHelpId = useId();
-  const modelId = useId();
+
+  const saved = keys[provider];
+  const label = PROVIDER_LABEL[provider];
+  const display = PROVIDER_DISPLAY[provider];
 
   useEffect(() => {
     const previous = document.activeElement;
@@ -93,6 +110,13 @@ export function ProviderSettings({
     setModel('');
   };
 
+  const chooseProvider = (next: UserProvider) => {
+    setProvider(next);
+    setKey('');
+    setShowKey(false);
+    resetCheck();
+  };
+
   const runCheck = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = key.trim();
@@ -111,7 +135,13 @@ export function ProviderSettings({
         return;
       }
       setCheck({ kind: 'ok', models: result.models });
-      setModel(pickModel(result.models, suggested?.provider === provider ? suggested.model : null));
+      setModel(
+        pickModel(
+          provider,
+          result.models,
+          suggested?.provider === provider ? suggested.model : null,
+        ),
+      );
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       setCheck({
@@ -122,14 +152,14 @@ export function ProviderSettings({
   };
 
   const useKey = () => {
-    if (check.kind !== 'ok' || !model) return;
-    aiKeyStore.set({ provider, apiKey: key.trim(), model, models: check.models });
+    if (check.kind !== 'ok' || !isModelId(model)) return;
+    aiKeyStore.save({ provider, apiKey: key.trim(), model, models: check.models });
     setKey('');
     onClose();
   };
 
   const removeKey = () => {
-    aiKeyStore.set(null);
+    aiKeyStore.remove(provider);
     setKey('');
     resetCheck();
     keyInput.current?.focus();
@@ -142,7 +172,10 @@ export function ProviderSettings({
       ...dialog.current.querySelectorAll<HTMLElement>(
         'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]',
       ),
-    ];
+    ].filter(
+      (element) =>
+        !(element instanceof HTMLInputElement && element.type === 'radio' && !element.checked),
+    );
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) {
@@ -153,8 +186,6 @@ export function ProviderSettings({
       first?.focus();
     }
   };
-
-  const currentModels = credentials?.models ?? [];
 
   return (
     <div className={styles.backdrop} onClick={onClose}>
@@ -181,71 +212,114 @@ export function ProviderSettings({
 
         <div className={styles.body}>
           <p className={styles.intro}>
-            Reviews use your own API key, and your provider bills you directly. The key stays in
-            this tab&rsquo;s memory: it is never saved, and it is sent only with AI requests, which
-            our server forwards to your provider.{' '}
+            Reviews use your own API key, and your provider bills you directly. Keys stay in this
+            tab&rsquo;s memory: they are never saved, and the active key is sent only with AI
+            requests, which our server forwards to your provider.{' '}
             <a href="/privacy.html" target="_blank" rel="noopener">
               How your code and key are handled
             </a>
           </p>
 
-          {credentials && (
-            <section className={styles.current} aria-label="Key in use">
-              <p className={styles.currentLine}>
-                <CircleCheck size={15} aria-hidden className={styles.ok} />
-                <span>
-                  Using your <strong>{PROVIDER_LABEL[credentials.provider]}</strong> key
-                </span>
-              </p>
-              {currentModels.length > 0 && (
-                <label className={styles.field}>
-                  <span className={styles.label}>Model</span>
-                  <select
-                    className={styles.select}
-                    value={credentials.model}
-                    onChange={(event) => {
-                      aiKeyStore.set({ ...credentials, model: event.target.value });
+          <fieldset className={styles.providers}>
+            <legend className={styles.label}>Provider</legend>
+            <div className={styles.providerGrid}>
+              {USER_PROVIDERS.map((option) => {
+                const hasKey = Boolean(keys[option]);
+                return (
+                  <label
+                    key={option}
+                    className={styles.providerOption}
+                    data-selected={option === provider || undefined}
+                  >
+                    <input
+                      type="radio"
+                      name="ai-provider"
+                      className="visually-hidden"
+                      value={option}
+                      checked={option === provider}
+                      onChange={() => {
+                        chooseProvider(option);
+                      }}
+                    />
+                    <ProviderIcon provider={option} />
+                    <span className={styles.providerText}>
+                      <span className={styles.providerName}>{PROVIDER_LABEL[option]}</span>
+                      <span className={styles.providerTagline}>
+                        {option === active
+                          ? 'In use for reviews'
+                          : hasKey
+                            ? 'Key added'
+                            : PROVIDER_DISPLAY[option].tagline}
+                      </span>
+                    </span>
+                    {option === active && (
+                      <CircleCheck size={15} className={styles.ok} aria-hidden />
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {saved && (
+            <section className={styles.current} aria-label={`${label} key`}>
+              <div className={styles.currentHead}>
+                <p className={styles.currentLine}>
+                  <CircleCheck size={15} aria-hidden className={styles.ok} />
+                  <span>
+                    {provider === active ? 'Using your ' : 'You added a '}
+                    <strong>{label}</strong> key
+                  </span>
+                </p>
+                <Badge tone="neutral">
+                  <Lock size={11} aria-hidden /> Hidden
+                </Badge>
+              </div>
+              {saved.models.length > 0 && (
+                <ModelPicker
+                  key={provider}
+                  models={saved.models}
+                  value={saved.model}
+                  onChange={(next) => {
+                    if (isModelId(next)) aiKeyStore.setModel(provider, next);
+                  }}
+                />
+              )}
+              <div className={styles.actions}>
+                {provider !== active && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon={<ArrowRightLeft size={14} aria-hidden />}
+                    onClick={() => {
+                      aiKeyStore.activate(provider);
                     }}
                   >
-                    {currentModels.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.label} ({option.id})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Trash2 size={14} aria-hidden />}
-                onClick={removeKey}
-              >
-                Remove key
-              </Button>
+                    Use {label} for reviews
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Trash2 size={14} aria-hidden />}
+                  onClick={removeKey}
+                >
+                  Remove key
+                </Button>
+              </div>
             </section>
           )}
 
           <form className={styles.form} onSubmit={(event) => void runCheck(event)}>
-            <SegmentedControl
-              label="Provider"
-              value={provider}
-              onChange={(next) => {
-                setProvider(next);
-                resetCheck();
-              }}
-              options={USER_PROVIDERS.map((value) => ({ value, label: PROVIDER_LABEL[value] }))}
-            />
-
             <div className={styles.field}>
               <label htmlFor={keyId} className={styles.label}>
-                {credentials ? 'Replace with a new key' : `${PROVIDER_LABEL[provider]} API key`}
+                {saved ? 'Replace with a new key' : `${label} API key`}
               </label>
               <div className={styles.keyRow}>
                 <input
                   ref={keyInput}
                   id={keyId}
-                  className={styles.input}
+                  className={`${styles.input} ${styles.mono}`}
                   type={showKey ? 'text' : 'password'}
                   value={key}
                   onChange={(event) => {
@@ -269,12 +343,18 @@ export function ProviderSettings({
                 </IconButton>
               </div>
               <p id={keyHelpId} className={styles.help}>
-                <a href={KEY_PAGE[provider]} target="_blank" rel="noopener noreferrer">
-                  Create a {PROVIDER_LABEL[provider]} key
+                <a href={display.keyPage} target="_blank" rel="noopener noreferrer">
+                  Create a {label} key
                 </a>{' '}
                 · Checking lists the models the key can use; it does not cost anything.
               </p>
             </div>
+
+            {display.note && (
+              <p className={styles.providerNote}>
+                <Info size={13} aria-hidden /> {display.note}
+              </p>
+            )}
 
             <Button
               type="submit"
@@ -305,26 +385,18 @@ export function ProviderSettings({
                     {check.models.length === 1 ? 'model' : 'models'} available.
                   </span>
                 </p>
-                <div className={styles.field}>
-                  <label htmlFor={modelId} className={styles.label}>
-                    Model
-                  </label>
-                  <select
-                    id={modelId}
-                    className={styles.select}
-                    value={model}
-                    onChange={(event) => {
-                      setModel(event.target.value);
-                    }}
-                  >
-                    {check.models.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.label} ({option.id})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <Button ref={useButton} variant="primary" onClick={useKey} disabled={!model}>
+                <ModelPicker
+                  models={check.models}
+                  value={model}
+                  onChange={setModel}
+                  label={saved ? 'Model for the new key' : 'Model'}
+                />
+                <Button
+                  ref={useButton}
+                  variant="primary"
+                  onClick={useKey}
+                  disabled={!isModelId(model)}
+                >
                   Use this key
                 </Button>
               </div>
@@ -333,7 +405,7 @@ export function ProviderSettings({
 
           <p className={styles.note}>
             <Lock size={12} aria-hidden /> Never stored in your browser, in cookies, or on our
-            server. Reloading the page or closing the tab forgets it.
+            server. Reloading the page, closing the tab, or signing out forgets every key.
           </p>
         </div>
       </div>

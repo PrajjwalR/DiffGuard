@@ -1,5 +1,6 @@
 import { ProviderError } from '@ai-code-reviewer/review-engine';
 import type { AiProvider, StructuredGenerationRequest } from '@ai-code-reviewer/review-engine';
+import { parseBody, sendRequest } from './http.js';
 
 export interface GeminiProviderOptions {
   apiKey: string;
@@ -11,26 +12,6 @@ export interface GeminiProviderOptions {
 }
 
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
-/** undici error codes for a connection that timed out before an answer. */
-const TIMEOUT_CODES = new Set([
-  'UND_ERR_CONNECT_TIMEOUT',
-  'UND_ERR_HEADERS_TIMEOUT',
-  'UND_ERR_BODY_TIMEOUT',
-  'ETIMEDOUT',
-]);
-
-function isNetworkTimeout(error: unknown): boolean {
-  for (let current = error, depth = 0; current && depth < 4; depth++) {
-    if (current instanceof Error && current.name === 'TimeoutError') return true;
-    const code =
-      typeof current === 'object' && 'code' in current && typeof current.code === 'string'
-        ? current.code
-        : undefined;
-    if (code && TIMEOUT_CODES.has(code)) return true;
-    current = current instanceof Error ? current.cause : undefined;
-  }
-  return false;
-}
 
 /** The parts of a `generateContent` response this adapter reads. */
 interface GenerateContentResponse {
@@ -57,6 +38,7 @@ export function errorFromStatus(status: number, body: string): ProviderError {
   if (status === 401 || status === 403 || (status === 400 && /API[_ ]KEY/i.test(body))) {
     return new ProviderError('auth', 'Gemini API rejected the credentials', details);
   }
+  if (status === 402) return new ProviderError('quota', 'Gemini API quota exhausted', details);
   if (status === 429) return new ProviderError('rate_limited', 'Gemini API rate limit', details);
   if (status === 400 || status === 404) {
     return new ProviderError('bad_request', 'Gemini API rejected the request', details);
@@ -75,13 +57,12 @@ export function createGeminiProvider(options: GeminiProviderOptions): AiProvider
   const fetchImpl = options.fetch ?? fetch;
   const url = `${options.baseUrl ?? DEFAULT_BASE_URL}/models/${encodeURIComponent(model)}:generateContent`;
 
-  /**
-   * Sends the request once; the engine decides about retries (ADR-019).
-   * Network failures become `ProviderError`s; HTTP errors are returned.
-   */
-  async function send(request: StructuredGenerationRequest) {
-    try {
-      const response = await fetchImpl(url, {
+  /** Sends the request once; the engine decides about retries (ADR-019). */
+  function send(request: StructuredGenerationRequest) {
+    return sendRequest(
+      fetchImpl,
+      url,
+      {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
@@ -94,32 +75,17 @@ export function createGeminiProvider(options: GeminiProviderOptions): AiProvider
           },
         }),
         ...(request.signal ? { signal: request.signal } : {}),
-      });
-      return { response, body: await response.text() };
-    } catch (error) {
-      if (request.signal?.aborted) {
-        throw new ProviderError('aborted', 'Request aborted', { cause: error });
-      }
-      throw new ProviderError('unavailable', 'Could not connect to the Gemini API', {
-        cause: error,
-        details: { networkTimeout: isNetworkTimeout(error) },
-      });
-    }
+      },
+      'Gemini',
+    );
   }
 
   async function generateStructured(request: StructuredGenerationRequest) {
-    const { response, body } = await send(request);
+    const { ok, status, body } = await send(request);
 
-    if (!response.ok) throw errorFromStatus(response.status, body);
+    if (!ok) throw errorFromStatus(status, body);
 
-    let data: GenerateContentResponse;
-    try {
-      data = JSON.parse(body) as GenerateContentResponse;
-    } catch (error) {
-      throw new ProviderError('unavailable', 'Gemini API returned an unreadable response', {
-        cause: error,
-      });
-    }
+    const data = parseBody<GenerateContentResponse>(body, 'Gemini');
 
     if (data.promptFeedback?.blockReason) {
       throw new ProviderError('refused', 'The request was blocked by the provider');

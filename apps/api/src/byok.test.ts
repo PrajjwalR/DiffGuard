@@ -22,6 +22,18 @@ const KEY_A = 'test-key-user-a-not-real-0000';
 const KEY_B = 'test-key-user-b-not-real-1111';
 const BAD_KEY = 'test-key-revoked-not-real-2222';
 const ANTHROPIC_KEY = 'test-key-anthropic-c-not-real-3333';
+const COMPATIBLE_KEY = 'test-key-compatible-d-not-real-5555';
+
+const COMPATIBLE_PROVIDERS = [
+  'openai',
+  'openrouter',
+  'deepseek',
+  'xai',
+  'mistral',
+  'groq',
+  'together',
+  'fireworks',
+] as const;
 
 const BODY = {
   original: 'function total(items) {\n  return items.reduce((s, i) => s + i.price, 0);\n}\n',
@@ -33,7 +45,7 @@ let fake: FakeProviderServer;
 const logLines: string[] = [];
 
 beforeAll(async () => {
-  fake = await startFakeProviderServer([KEY_A, KEY_B, ANTHROPIC_KEY]);
+  fake = await startFakeProviderServer([KEY_A, KEY_B, ANTHROPIC_KEY, COMPATIBLE_KEY]);
 });
 afterAll(async () => {
   await fake.close();
@@ -46,6 +58,12 @@ function app() {
     LOG_LEVEL: 'trace',
     GEMINI_BASE_URL: `${fake.baseUrl}/gemini`,
     ANTHROPIC_BASE_URL: `${fake.baseUrl}/anthropic`,
+    ...Object.fromEntries(
+      COMPATIBLE_PROVIDERS.map((provider) => [
+        `${provider.toUpperCase()}_BASE_URL`,
+        `${fake.baseUrl}/${provider}`,
+      ]),
+    ),
   });
   return buildApp(config, {
     userKeys: config,
@@ -130,7 +148,9 @@ describe('Bring Your Own Key', () => {
 
   it.each([
     [{ 'x-ai-api-key': KEY_A }, 'INVALID_PROVIDER'],
-    [{ 'x-ai-provider': 'openai', 'x-ai-api-key': KEY_A }, 'INVALID_PROVIDER'],
+    [{ 'x-ai-provider': 'ollama', 'x-ai-api-key': KEY_A }, 'INVALID_PROVIDER'],
+    [{ 'x-ai-provider': 'openai', 'x-ai-api-key': KEY_A }, 'INVALID_MODEL'],
+    [{ ...keyHeaders(KEY_A), 'x-ai-model': 'a/../b' }, 'INVALID_MODEL'],
     [{ 'x-ai-provider': 'gemini', 'x-ai-api-key': 'has spaces in it' }, 'INVALID_API_KEY_FORMAT'],
     [{ 'x-ai-provider': 'gemini', 'x-ai-api-key': 'short' }, 'INVALID_API_KEY_FORMAT'],
     [{ ...keyHeaders(KEY_A), 'x-ai-model': '../../etc/passwd' }, 'INVALID_MODEL'],
@@ -228,6 +248,95 @@ describe('Bring Your Own Key', () => {
     });
   });
 
+  describe.each(COMPATIBLE_PROVIDERS)('OpenAI-compatible provider %s (ADR-063)', (provider) => {
+    const model = provider === 'openai' ? 'gpt-5-mini' : `${provider}-chat-1`;
+
+    it('checks the key and lists only chat models', async () => {
+      fake.requests.length = 0;
+      const response = await inject(
+        'POST',
+        '/api/provider/check',
+        keyHeaders(COMPATIBLE_KEY, provider, ''),
+      );
+      expect(response.statusCode).toBe(200);
+      expect(providerCheckResponseSchema.parse(response.json()).models.map((m) => m.id)).toEqual([
+        model,
+      ]);
+      for (const call of fake.requests) {
+        expect(call.url.startsWith(`/${provider}/`)).toBe(true);
+        expect(call.headers.authorization).toBe(`Bearer ${COMPATIBLE_KEY}`);
+        expect(call.url).not.toContain(COMPATIBLE_KEY);
+      }
+      // OpenRouter's model list is public, so the key is proved on its own endpoint first.
+      expect(fake.requests.map((call) => call.url)).toEqual(
+        provider === 'openrouter'
+          ? ['/openrouter/key', '/openrouter/models']
+          : [`/${provider}/models`],
+      );
+      expect(response.body).not.toContain(COMPATIBLE_KEY);
+    });
+
+    it('reviews with the chosen model through Chat Completions', async () => {
+      fake.requests.length = 0;
+      const response = await inject(
+        'POST',
+        '/api/review',
+        keyHeaders(COMPATIBLE_KEY, provider, model),
+        BODY,
+      );
+      expect(response.statusCode).toBe(200);
+      const result = reviewResultSchema.parse(response.json());
+      expect(result.metadata.provider).toBe(provider);
+      expect(result.metadata.model).toBe('served-model');
+      expect(fake.requests.map((call) => call.url)).toEqual([`/${provider}/chat/completions`]);
+      expect(response.body).not.toContain(COMPATIBLE_KEY);
+    });
+
+    it('reports a rejected key as the user’s to fix', async () => {
+      const headers = keyHeaders('test-key-compatible-revoked-6666', provider, model);
+      const review = await inject('POST', '/api/review', headers, BODY);
+      expect(review.statusCode).toBe(401);
+      expect(apiErrorResponseSchema.parse(review.json()).error.code).toBe('PROVIDER_AUTH_FAILED');
+      const check = await inject('POST', '/api/provider/check', headers);
+      expect(check.statusCode).toBe(401);
+      expect(apiErrorResponseSchema.parse(check.json()).error.code).toBe('INVALID_API_KEY');
+      expect(review.body + check.body).not.toContain('test-key-compatible-revoked-6666');
+    });
+
+    it('needs a model: there is no server default to guess', async () => {
+      fake.requests.length = 0;
+      const response = await inject(
+        'POST',
+        '/api/review',
+        keyHeaders(COMPATIBLE_KEY, provider, ''),
+        BODY,
+      );
+      expect(response.statusCode).toBe(400);
+      expect(apiErrorResponseSchema.parse(response.json()).error.code).toBe('INVALID_MODEL');
+      expect(fake.requests).toHaveLength(0);
+    });
+  });
+
+  it('switches providers between requests without carrying anything over', async () => {
+    fake.requests.length = 0;
+    await inject('POST', '/api/review', keyHeaders(KEY_A), BODY);
+    await inject('POST', '/api/review', keyHeaders(COMPATIBLE_KEY, 'groq', 'groq-chat-1'), BODY);
+    await inject(
+      'POST',
+      '/api/review',
+      keyHeaders(ANTHROPIC_KEY, 'anthropic', 'claude-sonnet-5-5'),
+      BODY,
+    );
+    const [gemini, groq, anthropic] = fake.requests;
+    expect(gemini?.headers['x-goog-api-key']).toBe(KEY_A);
+    expect(gemini?.headers.authorization).toBeUndefined();
+    expect(groq?.url).toBe('/groq/chat/completions');
+    expect(groq?.headers.authorization).toBe(`Bearer ${COMPATIBLE_KEY}`);
+    expect(groq?.headers['x-goog-api-key']).toBeUndefined();
+    expect(anthropic?.url.startsWith('/anthropic/')).toBe(true);
+    expect(JSON.stringify(anthropic?.headers)).not.toContain(COMPATIBLE_KEY);
+  });
+
   it('never falls back to a server credential from the environment', async () => {
     // The Anthropic SDK reads ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN only when no key is
     // passed; the user's key is always passed, so a server variable must never be sent.
@@ -254,6 +363,9 @@ describe('Bring Your Own Key', () => {
   it('never writes a key to the logs, at the most verbose level', () => {
     const logs = logLines.join('\n');
     expect(logs.length).toBeGreaterThan(0);
-    for (const key of [KEY_A, KEY_B, BAD_KEY, ANTHROPIC_KEY]) expect(logs).not.toContain(key);
+    for (const key of [KEY_A, KEY_B, BAD_KEY, ANTHROPIC_KEY, COMPATIBLE_KEY]) {
+      expect(logs).not.toContain(key);
+    }
+    expect(logs).not.toContain('test-key-compatible-revoked-6666');
   });
 });

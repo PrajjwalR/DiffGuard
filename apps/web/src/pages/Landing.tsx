@@ -240,18 +240,21 @@ export function Landing() {
               <span className={styles.icon}>
                 <Sparkles size={18} aria-hidden />
               </span>
-              <h3>Google Gemini</h3>
+              <h3>Ten providers</h3>
               <p>
-                Has a free tier. Google may use free-tier inputs to improve its products, so use a
-                paid tier for private code.
+                OpenAI, Anthropic Claude, Google Gemini, OpenRouter, DeepSeek, xAI Grok, Mistral AI,
+                Groq, Together AI, and Fireworks AI. Add keys for several and switch at any time.
               </p>
             </div>
             <div className={styles.card}>
               <span className={styles.icon}>
                 <ScanSearch size={18} aria-hidden />
               </span>
-              <h3>Anthropic Claude</h3>
-              <p>Paid API usage, billed by Anthropic to your own account.</p>
+              <h3>Live model lists</h3>
+              <p>
+                Checking a key lists the models it can use, straight from the provider. Some free
+                tiers may use inputs for training, so use a paid tier for private code.
+              </p>
             </div>
             <div className={`${styles.card} ${styles.byok}`}>
               <span className={styles.icon}>
@@ -259,8 +262,8 @@ export function Landing() {
               </span>
               <h3>Bring your own key</h3>
               <p>
-                Add your API key in the app. {BRAND.name} checks it, lists the models it can use,
-                and never pays for or sees your AI usage.
+                Add your API key in the app. It stays in your browser tab&rsquo;s memory, is never
+                stored, and {BRAND.name} never pays for or sees your AI usage.
               </p>
             </div>
           </div>

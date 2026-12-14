@@ -3,7 +3,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 /**
- * A local stand-in for the Gemini and Anthropic HTTP APIs, so Bring Your Own
+ * A local stand-in for the Gemini, Anthropic, and OpenAI-compatible HTTP APIs, so Bring Your Own
  * Key can be tested end to end without real keys or network access. It
  * records every request it receives (URL and headers) and accepts only the
  * keys it was told are valid.
@@ -115,6 +115,47 @@ export async function startFakeProviderServer(
           last_id: 'claude-sonnet-5-5',
         });
         return;
+      }
+      // OpenAI-compatible providers (ADR-063): `/<provider>/...` with `Authorization: Bearer <key>`.
+      const compatible =
+        /^\/(openai|openrouter|deepseek|xai|mistral|groq|together|fireworks)(\/.*)$/.exec(url);
+      if (compatible) {
+        const [, provider, path] = compatible;
+        const key = req.headers.authorization?.replace(/^Bearer /, '');
+        if (typeof key !== 'string' || !validKeys.includes(key)) {
+          send(401, { error: { message: 'Incorrect API key provided.', code: 'invalid_api_key' } });
+          return;
+        }
+        if (path === '/key') {
+          send(200, { data: { label: 'fake', limit: null, usage: 0 } });
+          return;
+        }
+        if (path === '/models') {
+          const models = [
+            {
+              id: provider === 'openai' ? 'gpt-5-mini' : `${provider ?? ''}-chat-1`,
+              object: 'model',
+              created: 1_800_000_000,
+              type: 'chat',
+              supported_parameters: ['structured_outputs'],
+            },
+            { id: 'text-embedding-4', object: 'model', created: 1_700_000_000, type: 'embedding' },
+          ];
+          send(200, provider === 'together' ? models : { object: 'list', data: models });
+          return;
+        }
+        if (path === '/chat/completions' && req.method === 'POST') {
+          send(200, {
+            model: 'served-model',
+            choices: [
+              {
+                finish_reason: 'stop',
+                message: { role: 'assistant', content: JSON.stringify(REVIEW) },
+              },
+            ],
+          });
+          return;
+        }
       }
       send(404, { error: { message: 'not found' } });
     });

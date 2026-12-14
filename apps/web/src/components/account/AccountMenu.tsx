@@ -34,7 +34,7 @@ export function AccountMenu({ user }: { user: AuthUser }) {
 
   const logOut = () => {
     // The AI key is per person: it never outlives the session that added it.
-    aiKeyStore.set(null);
+    aiKeyStore.clear();
     navigate('/', { replace: true });
     void service?.signOut();
   };

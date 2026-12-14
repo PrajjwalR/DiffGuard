@@ -35,6 +35,8 @@ export interface AiProvider {
 export type ProviderErrorKind =
   /** Credentials missing, invalid, or not permitted. */
   | 'auth'
+  /** The account behind the key has no credit or quota left (HTTP 402). */
+  | 'quota'
   /** Provider rate limit hit. */
   | 'rate_limited'
   /** Overloaded, 5xx, or network failure. */
