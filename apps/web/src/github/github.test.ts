@@ -93,12 +93,38 @@ describe('createGitHubClient', () => {
     expect(anonymous.calls[0]?.init.headers).not.toHaveProperty('Authorization');
 
     const withToken = fakeGitHub({}, { '/repos/shop/app/pulls/7': PR });
-    const client = createGitHubClient({ token: ' github_pat_x ', fetch: withToken.fetch });
+    const client = createGitHubClient({
+      token: ' github_pat_test0000000000 ',
+      fetch: withToken.fetch,
+    });
     await client.pullRequest({ owner: 'shop', repo: 'app', number: 7 });
     expect(withToken.calls[0]?.init.headers).toMatchObject({
-      Authorization: 'Bearer github_pat_x',
+      Authorization: 'Bearer github_pat_test0000000000',
     });
     expect(client.rateLimit()).toEqual({ remaining: 42, reset: 1700000000 });
+  });
+
+  it('never sends something that is not a GitHub token, such as an autofilled password', async () => {
+    const github = fakeGitHub({}, { '/repos/shop/app/pulls/7': PR });
+    for (const notAToken of ['MyS3cretPassw0rd!', 'ghp_', 'sk-ant-test-key-0000000000']) {
+      const client = createGitHubClient({ token: notAToken, fetch: github.fetch });
+      await expect(client.pullRequest({ owner: 'shop', repo: 'app', number: 7 })).rejects.toThrow(
+        /not a GitHub token/,
+      );
+    }
+    expect(github.calls).toHaveLength(0);
+    for (const token of [
+      'ghp_abcdefghij0123456789',
+      'gho_abcdefghij0123',
+      'github_pat_11ABC_xyz0123',
+    ]) {
+      await createGitHubClient({ token, fetch: github.fetch }).pullRequest({
+        owner: 'shop',
+        repo: 'app',
+        number: 7,
+      });
+    }
+    expect(github.calls).toHaveLength(3);
   });
 
   it('explains not found, bad tokens, rate limits, and unexpected responses', async () => {

@@ -343,6 +343,16 @@ describe('Bring Your Own Key (ADR-057)', () => {
     expect(opener).toHaveFocus();
   });
 
+  it('keeps password managers from filling the key field with a site password', async () => {
+    mockApi();
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Add your API key$/ }));
+    const field = screen.getByLabelText('Google Gemini API key');
+    expect(field).toHaveAttribute('autocomplete', 'new-password');
+    expect(field).toHaveAttribute('data-1p-ignore');
+  });
+
   describe('several providers (ADR-063)', () => {
     async function addProviderKey(
       user: ReturnType<typeof userEvent.setup>,

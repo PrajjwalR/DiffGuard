@@ -321,12 +321,17 @@ export function ProviderSettings({
                   id={keyId}
                   className={`${styles.input} ${styles.mono}`}
                   type={showKey ? 'text' : 'password'}
+                  name="ai-provider-key"
                   value={key}
                   onChange={(event) => {
                     setKey(event.target.value);
                     if (check.kind !== 'idle') resetCheck();
                   }}
-                  autoComplete="off"
+                  // Not "off": browsers ignore it on password fields and fill in the site password.
+                  autoComplete="new-password"
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore
                   spellCheck={false}
                   autoCapitalize="off"
                   aria-describedby={keyHelpId}

@@ -273,7 +273,7 @@ describe('model discovery', () => {
     expect(readModelList({ models: 'nope' })).toEqual([]);
   });
 
-  it('Gemini: reports the context window when listed', async () => {
+  it('Gemini: keeps text models only (no speech, image, or live audio) with their context window', async () => {
     stubFetch({
       '/models?pageSize=1000': {
         body: {
@@ -284,6 +284,16 @@ describe('model discovery', () => {
               inputTokenLimit: 1_048_576,
               supportedGenerationMethods: ['generateContent'],
             },
+            ...[
+              'gemini-2.5-flash-preview-tts',
+              'gemini-2.5-flash-image',
+              'gemini-live-2.5-flash',
+              'gemini-2.5-flash-native-audio-preview',
+              'gemini-embedding-001',
+            ].map((id) => ({
+              name: `models/${id}`,
+              supportedGenerationMethods: ['generateContent'],
+            })),
           ],
         },
       },
