@@ -27,6 +27,6 @@
   "dependencies": {
     "@ai-code-reviewer/shared": "workspace:*",
     "ignore": "^7.0.17",
-    "isomorphic-git": "^1.45.3"
+    "isomorphic-git": "^1.45.10"
   }
 }
