@@ -121,6 +121,7 @@ describe('reviewChange', () => {
 
   it.each([
     ['auth', 'PROVIDER_AUTH_FAILED', false],
+    ['quota', 'PROVIDER_QUOTA_EXCEEDED', false],
     ['rate_limited', 'RATE_LIMITED', true],
     ['unavailable', 'PROVIDER_UNAVAILABLE', true],
     ['refused', 'MODEL_REFUSED', false],

@@ -15,6 +15,7 @@ begins. Implementation details are intentionally left open until then.
 | 6     | Local Git integration                             | ✅ Completed (read-only)             |
 | 7     | GitHub integration                                | ✅ Completed (read-only)             |
 | 8     | Advanced review intelligence                      | 🚧 **In progress** (8.1 done)        |
+| 12    | Multi-provider Bring Your Own Key                 | ✅ Completed (ADR-063)               |
 | —     | Review interface (formerly Phase 5)               | ✅ Delivered by Phases 2, 3, and 3.5 |
 
 Re-sequenced on 2026-12-04 by the owner: Full repository analysis is the next phase (ADR-034).
@@ -478,6 +479,22 @@ or investigation; one automatic retry for 429/500/502/503 and network timeouts a
 backoff; adapters no longer retry; retries are shown in results, errors, and logs; evaluation
 requests opt out (`x-ai-auto-retry: off`). The Phase 8.5 general re-run measured 2 more cases
 before the provider failed again (`docs/EVALUATION.md`).
+
+## Phase 12: Multi-provider Bring Your Own Key ✅ Completed (2026-12-14)
+
+Owner direction for the open-source launch (ADR-063, `docs/PROVIDERS.md`):
+
+- **12.1 Backend:** OpenAI, OpenRouter, DeepSeek, xAI, Mistral AI, Groq, Together AI, and
+  Fireworks AI through one Chat Completions adapter configured per provider (structured-output
+  mode, token parameter, output cap, model filter); live model discovery for all ten
+  providers; `quota` error kind (`PROVIDER_QUOTA_EXCEEDED`); fake provider server extended.
+- **12.2 Web:** provider picker (ten providers, monogram icons), one in-memory key per
+  provider with one active, switching without re-entering keys, model filter for long lists,
+  context window display, custom model IDs, quota errors routed to key settings.
+- **12.3 Docs and tests:** adapter, discovery, BYOK integration, UI, and cross-browser e2e tests
+  (mocked providers only); README, privacy page, deployment, architecture, and provider guide.
+- **Not done:** Ollama (does not fit a server-side, hosted architecture; see the provider guide);
+  live verification against real accounts (needs the owner and a budget).
 
 ---
 

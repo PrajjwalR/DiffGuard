@@ -67,7 +67,7 @@ export function DeleteAccountDialog({ user, onClose }: { user: AuthUser; onClose
         usesPassword ? { method: 'password', password } : { method: 'google' },
       );
       await service.deleteAccount();
-      aiKeyStore.set(null);
+      aiKeyStore.clear();
       navigate('/?account=deleted', { replace: true });
     } catch (caught) {
       if (!isCancelled(caught)) setError(authErrorMessage(caught));

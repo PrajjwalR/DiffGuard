@@ -53,7 +53,7 @@ beforeEach(() => {
 
 afterEach(() => {
   go('/');
-  aiKeyStore.set(null);
+  aiKeyStore.clear();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -209,12 +209,18 @@ describe('account', () => {
     await userEvent.click(await screen.findByRole('button', { name: /account: ada@example.com/i }));
   }
 
-  it('logs out, forgetting the AI key, and returns to the home page', async () => {
+  it('logs out, forgetting every AI key, and returns to the home page', async () => {
     const fake = createFakeAuth();
-    aiKeyStore.set({
+    aiKeyStore.save({
       provider: 'gemini',
       apiKey: 'test-key-not-real-0000',
       model: 'm',
+      models: [],
+    });
+    aiKeyStore.save({
+      provider: 'openai',
+      apiKey: 'test-key-not-real-1111',
+      model: 'gpt-5',
       models: [],
     });
     await signedInAt(fake);
@@ -224,6 +230,7 @@ describe('account', () => {
       expect(fake.calls).toContain('signOut');
     });
     expect(aiKeyStore.get()).toBeNull();
+    expect(aiKeyStore.state().keys).toEqual({});
     expect(path()).toBe('/');
   });
 

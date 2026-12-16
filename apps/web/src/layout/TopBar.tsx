@@ -44,11 +44,16 @@ function ProviderStatus({
         data-state={credentials ? 'online' : 'warning'}
         onClick={onOpenKeySettings}
         aria-haspopup="dialog"
+        // Named explicitly: on narrow screens the visible text is hidden.
+        aria-label={
+          credentials
+            ? `AI provider settings. Using your key: ${PROVIDER_LABEL[credentials.provider]} ${credentials.model}`
+            : 'Add your API key'
+        }
       >
         <span className={styles.dot} aria-hidden />
         {credentials ? (
           <>
-            <span className="visually-hidden">AI provider settings. Using your key: </span>
             <span className={styles.provider}>{PROVIDER_LABEL[credentials.provider]}</span>
             <span className={styles.model}>{credentials.model}</span>
           </>

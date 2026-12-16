@@ -1,6 +1,7 @@
 export type ReviewErrorCode =
   | 'PROVIDER_NOT_CONFIGURED'
   | 'PROVIDER_AUTH_FAILED'
+  | 'PROVIDER_QUOTA_EXCEEDED'
   | 'RATE_LIMITED'
   | 'PROVIDER_UNAVAILABLE'
   | 'TIMEOUT'
@@ -14,6 +15,7 @@ export type ReviewErrorCode =
 const RETRYABLE: Readonly<Record<ReviewErrorCode, boolean>> = {
   PROVIDER_NOT_CONFIGURED: false,
   PROVIDER_AUTH_FAILED: false,
+  PROVIDER_QUOTA_EXCEEDED: false,
   RATE_LIMITED: true,
   PROVIDER_UNAVAILABLE: true,
   TIMEOUT: true,

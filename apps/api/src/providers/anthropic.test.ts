@@ -177,6 +177,24 @@ describe('Anthropic provider', () => {
     expect(captured).toHaveLength(1);
   });
 
+  it('maps an empty credit balance to quota, not a bad request', async () => {
+    const { provider } = providerWith(
+      () =>
+        new Response(
+          JSON.stringify({
+            type: 'error',
+            error: {
+              type: 'invalid_request_error',
+              message: 'Your credit balance is too low to access the Anthropic API.',
+            },
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+    const error = await provider.generateStructured(REQUEST).catch((e: unknown) => e);
+    expect(error).toMatchObject({ kind: 'quota', details: { status: 400 } });
+  });
+
   it('maps network failures to unavailable, marking timeouts', async () => {
     const { provider } = providerWith(() => Promise.reject(new TypeError('fetch failed')));
     const error = await provider.generateStructured(REQUEST).catch((e: unknown) => e);

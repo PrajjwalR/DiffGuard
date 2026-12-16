@@ -1,5 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { AI_KEY_HEADERS, USER_PROVIDERS } from '@ai-code-reviewer/shared';
+import {
+  AI_KEY_HEADERS,
+  MODEL_ID_MAX_LENGTH,
+  MODEL_ID_PATTERN,
+  USER_PROVIDERS,
+} from '@ai-code-reviewer/shared';
 import type { UserProvider } from '@ai-code-reviewer/shared';
 import type { AiProvider } from '@ai-code-reviewer/review-engine';
 import type { FastifyRequest } from 'fastify';
@@ -7,7 +12,9 @@ import { DEFAULT_REVIEW_MODELS } from '../config.js';
 import type { AppConfig } from '../config.js';
 import { ApiError } from '../errors.js';
 import { createAnthropicProvider } from './anthropic.js';
+import { OPENAI_COMPATIBLE, baseUrlFor, isOpenAiCompatible, outputTokensFor } from './catalog.js';
 import { createGeminiProvider } from './gemini.js';
+import { createOpenAiCompatibleProvider } from './openai-compatible.js';
 
 /**
  * Bring Your Own Key (ADR-057). Each AI request carries the user's provider,
@@ -21,7 +28,8 @@ const MODEL_HEADER = AI_KEY_HEADERS.model;
 
 /** Printable ASCII, no spaces: every supported provider's key format fits. */
 const KEY_PATTERN = /^[\x21-\x7e]{10,400}$/;
-const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
+const isModelId = (model: string) =>
+  model.length <= MODEL_ID_MAX_LENGTH && MODEL_ID_PATTERN.test(model);
 
 export interface UserCredentials {
   provider: UserProvider;
@@ -41,14 +49,10 @@ export function isUserProvider(value: unknown): value is UserProvider {
   return typeof value === 'string' && (USER_PROVIDERS as readonly string[]).includes(value);
 }
 
-/** Validates the key headers. Error messages never contain the key. */
-export function readUserCredentials(
-  request: FastifyRequest,
-  options: { requireModel: boolean } = { requireModel: false },
-): UserCredentials {
+/** Validates the provider and key headers. Error messages never contain the key. */
+export function readUserKey(request: FastifyRequest): Pick<UserCredentials, 'provider' | 'apiKey'> {
   const provider = headerOf(request, PROVIDER_HEADER);
   const apiKey = headerOf(request, KEY_HEADER);
-  const model = headerOf(request, MODEL_HEADER);
   if (!apiKey) {
     throw new ApiError(
       401,
@@ -61,10 +65,8 @@ export function readUserCredentials(
     throw new ApiError(
       400,
       'INVALID_PROVIDER',
-      'Choose a supported AI provider (Gemini or Anthropic).',
-      {
-        retryable: false,
-      },
+      'Choose a supported AI provider in AI provider settings.',
+      { retryable: false },
     );
   }
   if (!KEY_PATTERN.test(apiKey)) {
@@ -75,27 +77,51 @@ export function readUserCredentials(
       { retryable: false },
     );
   }
-  if (model !== undefined && model !== '' && !MODEL_PATTERN.test(model)) {
+  return { provider, apiKey };
+}
+
+/** Validates the provider, key, and model headers for an AI request. */
+export function readUserCredentials(request: FastifyRequest): UserCredentials {
+  const { provider, apiKey } = readUserKey(request);
+  const model = headerOf(request, MODEL_HEADER);
+  if (model !== undefined && model !== '' && !isModelId(model)) {
     throw new ApiError(
       400,
       'INVALID_MODEL',
       'Choose a model from the list in AI provider settings.',
-      {
-        retryable: false,
-      },
+      { retryable: false },
     );
   }
-  if (options.requireModel && !model) {
+  // Only Gemini and Anthropic have a server default; other providers' catalogs change too
+  // often to guess a model (ADR-063).
+  const fallback =
+    provider === 'gemini' || provider === 'anthropic' ? DEFAULT_REVIEW_MODELS[provider] : '';
+  if (!fallback && !model) {
     throw new ApiError(400, 'INVALID_MODEL', 'Choose a model in AI provider settings.', {
       retryable: false,
     });
   }
-  return { provider, apiKey, model: model || DEFAULT_REVIEW_MODELS[provider] };
+  return { provider, apiKey, model: model || fallback };
 }
 
 /** A provider bound to one user's key, for one request. */
 export function buildUserProvider(config: AppConfig, credentials: UserCredentials): AiProvider {
-  if (credentials.provider === 'gemini') {
+  const { provider } = credentials;
+  if (isOpenAiCompatible(provider)) {
+    const spec = OPENAI_COMPATIBLE[provider];
+    return createOpenAiCompatibleProvider({
+      name: provider,
+      label: spec.label,
+      baseUrl: baseUrlFor(config, spec),
+      apiKey: credentials.apiKey,
+      model: credentials.model,
+      maxOutputTokens: outputTokensFor(config, spec, credentials.model),
+      structuredOutput: spec.structuredOutput,
+      tokenParameter: spec.tokenParameter,
+      extraBody: spec.extraBody,
+    });
+  }
+  if (provider === 'gemini') {
     return createGeminiProvider({
       apiKey: credentials.apiKey,
       model: credentials.model,

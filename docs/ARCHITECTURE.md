@@ -20,6 +20,7 @@ Decision rationale lives in [DECISIONS.md](./DECISIONS.md).
 │ - hooks: useCompare,     │                   │ - config.ts (AI settings)       │
 │   useContextCheck,       │                   │ - providers/anthropic.ts ───────┼──▶ Anthropic API
 │   useReview              │                   │ - providers/gemini.ts ──────────┼──▶ Gemini API
+│                          │                   │ - providers/openai-compatible ──┼──▶ 8 Chat Completions APIs
 │ - context/context-files  │                   └───────┬────────────────┬────────┘
 │   (reads picked files)   │                           │ calls          │
 └────────────┬─────────────┘                           ▼                │
@@ -358,6 +359,11 @@ to find every secret.
   - `gemini.ts` (ADR-022) calls `generateContent` with plain `fetch` and `responseJsonSchema`,
     sends the key in a header, makes exactly one call (the engine decides about retries), and
     logs nothing.
+  - `openai-compatible.ts` (ADR-063) does the same for providers that speak OpenAI Chat
+    Completions (OpenAI, OpenRouter, DeepSeek, xAI, Mistral AI, Groq, Together AI, Fireworks
+    AI). `catalog.ts` records each one's base URL, structured-output mode (`json_schema`,
+    `json_object_with_schema`, or `json_object` with the schema in the instructions), token
+    parameter, output cap, and model filter. `http.ts` holds the shared `fetch` helpers.
 - `src/host-check.ts` (ADR-056): refuses requests whose `Host` is not a loopback name (or the
   configured `HOST`) with `403 HOST_NOT_ALLOWED`, before any route runs.
 - `src/routes/context.ts`: `POST /api/context/prepare` validates like a review and returns the
@@ -517,10 +523,14 @@ Browser (key in tab memory) ──HTTPS──▶ one container ──HTTPS──
   mode `apps/api/src/providers/user-keys.ts` reads `x-ai-provider`, `x-ai-api-key`, and
   `x-ai-model` from each AI request, validates their format, and builds a provider for that
   request only (`ProviderResolver`). `POST /api/provider/check` lists the models a key can use
-  (`providers/models.ts`). The server refuses to start in user mode with a server key set.
-- **Browser:** `apps/web/src/byok/key-store.ts` keeps the key in memory (never storage, cookies,
-  or URLs); `api/client.ts` attaches it to `/api/review`, `/api/investigate`, and the key check
-  only. `components/byok/ProviderSettings.tsx` is the settings dialog; the top bar opens it.
+  (`providers/models.ts`, live discovery for all ten providers, ADR-063). The server refuses to
+  start in user mode with a server key set.
+- **Browser:** `apps/web/src/byok/key-store.ts` keeps at most one key per provider in memory,
+  one of them active (never storage, cookies, or URLs); `api/client.ts` attaches the active key
+  to `/api/review`, `/api/investigate`, and the key check only.
+  `components/byok/ProviderSettings.tsx` (provider picker, key check, `ModelPicker`) is the
+  settings dialog; the top bar opens it. Display data per provider (key page, monogram,
+  preferred model) lives in `byok/providers.ts`.
 - **Request pipeline (`apps/api/src/app.ts`):** error handling → host check (ADR-056,
   `ALLOWED_HOSTS`; `GET /api/health` answers any host; off on Vercel) → per-IP flood guard
   (`abuse-limits.ts`) → Firebase ID token check (`auth.ts`, ADR-060; sets `request.user`) →
@@ -574,9 +584,9 @@ Details in `docs/PROJECT_ROADMAP.md` and `docs/RELEASE_READINESS.md`:
 
 ### Additional AI providers
 
-Anthropic and Gemini are implemented. Another provider means one adapter in
-`apps/api/src/providers/`, an entry in `USER_PROVIDERS` (`packages/shared/src/provider.ts`),
-and its model listing in `providers/models.ts`; only when users ask for it.
+Ten providers are implemented (ADR-063). Adding one is described in `docs/PROVIDERS.md`.
+Ollama (local models) was investigated and not built: a hosted server cannot reach a user's
+`localhost`, and user-supplied endpoints would allow server-side request forgery.
 
 ### Persistence
 

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { E2E_USER_KEY } from './fake-provider.js';
 import { CART_A, CART_B, createGitRepo, createShopFolder } from './fixtures.js';
 
@@ -36,6 +36,12 @@ async function addKey(page: Page, key = E2E_USER_KEY) {
   await dialog.getByLabel('Google Gemini API key').fill(key);
   await dialog.getByRole('button', { name: 'Check key' }).click();
   return dialog;
+}
+
+/** Chooses a provider by clicking its card, as a person would (the radio itself is visually hidden). */
+async function pickProvider(dialog: Locator, name: string) {
+  await dialog.locator('label', { hasText: name }).click();
+  await expect(dialog.getByRole('radio', { name: new RegExp(name) })).toBeChecked();
 }
 
 async function compare(page: Page) {
@@ -93,7 +99,7 @@ test('Bring Your Own Key: check, choose a model, review, and the key reaches onl
 
   const dialog = await addKey(page);
   await expect(dialog.getByText('The key works: 1 model available.')).toBeVisible();
-  await expect(dialog.getByLabel('Model')).toHaveValue('gemini-3.5-flash-lite');
+  await expect(dialog.getByLabel('Model', { exact: true })).toHaveValue('gemini-3.5-flash-lite');
   await dialog.getByRole('button', { name: 'Use this key' }).click();
   await expect(page.getByRole('button', { name: /Using your key/ })).toContainText(
     'gemini-3.5-flash-lite',
@@ -120,6 +126,63 @@ test('Bring Your Own Key: check, choose a model, review, and the key reaches onl
   const calls = seen.filter((call) => call.headers['x-goog-api-key'] === E2E_USER_KEY);
   expect(calls.some((call) => call.url.endsWith(':generateContent'))).toBe(true);
   for (const call of seen) expect(call.url).not.toContain(E2E_USER_KEY);
+  expect(violations).toEqual([]);
+});
+
+test('several providers (ADR-063): an OpenAI key and a Groq key, switching between them', async ({
+  page,
+  request,
+}) => {
+  const violations = await watchCsp(page);
+  await page.goto('/app');
+  await compare(page);
+  const review = page.getByRole('region', { name: 'AI review' });
+
+  await page.getByRole('button', { name: /Add your API key$/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'AI provider' });
+  await pickProvider(dialog, 'OpenAI');
+  await dialog.getByLabel('OpenAI API key').fill(E2E_USER_KEY);
+  await dialog.getByRole('button', { name: 'Check key' }).click();
+  await expect(dialog.getByLabel('Model', { exact: true })).toHaveValue('gpt-5-mini');
+  await dialog.getByRole('button', { name: 'Use this key' }).click();
+  await expect(page.getByRole('button', { name: /Using your key/ })).toContainText('OpenAI');
+
+  await page.getByRole('button', { name: /AI provider settings/ }).click();
+  await pickProvider(dialog, 'Groq');
+  await dialog.getByLabel('Groq API key').fill(E2E_USER_KEY);
+  await dialog.getByRole('button', { name: 'Check key' }).click();
+  await expect(dialog.getByLabel('Model', { exact: true })).toHaveValue('groq-chat-1');
+  await dialog.getByRole('button', { name: 'Use this key' }).click();
+
+  const sent: Record<string, string>[] = [];
+  page.on('request', (outgoing) => {
+    if (outgoing.url().includes('/api/review')) sent.push(outgoing.headers());
+  });
+  await review.getByRole('button', { name: 'Review with AI' }).click();
+  await expect(review.getByText('No issues found in the reviewed change')).toBeVisible();
+
+  // Back to OpenAI without re-entering its key.
+  await page.getByRole('button', { name: /AI provider settings/ }).click();
+  await pickProvider(dialog, 'OpenAI');
+  await dialog.getByRole('button', { name: 'Use OpenAI for reviews' }).click();
+  await page.keyboard.press('Escape');
+  await review.getByRole('button', { name: 'Review again' }).click();
+  await expect(review.getByText('No issues found in the reviewed change')).toBeVisible();
+
+  expect(sent.map((headers) => [headers['x-ai-provider'], headers['x-ai-model']])).toEqual([
+    ['groq', 'groq-chat-1'],
+    ['openai', 'gpt-5-mini'],
+  ]);
+  const seen = (await (await request.get(`${FAKE}/__requests`)).json()) as {
+    url: string;
+    headers: Record<string, string>;
+  }[];
+  for (const path of ['/groq/chat/completions', '/openai/chat/completions']) {
+    const call = seen.find((entry) => entry.url === path);
+    expect(call?.headers.authorization).toBe(`Bearer ${E2E_USER_KEY}`);
+  }
+  for (const call of seen) expect(call.url).not.toContain(E2E_USER_KEY);
+  await expect(page.locator('body')).not.toContainText(E2E_USER_KEY);
   expect(violations).toEqual([]);
 });
 

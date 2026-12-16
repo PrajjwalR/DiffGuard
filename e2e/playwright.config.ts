@@ -72,6 +72,8 @@ export default defineConfig({
         WEB_DIST_DIR: 'apps/web/dist',
         GEMINI_BASE_URL: `http://127.0.0.1:${FAKE_PROVIDER_PORT}/gemini`,
         ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE_PROVIDER_PORT}/anthropic`,
+        OPENAI_BASE_URL: `http://127.0.0.1:${FAKE_PROVIDER_PORT}/openai`,
+        GROQ_BASE_URL: `http://127.0.0.1:${FAKE_PROVIDER_PORT}/groq`,
         // Three engines run in parallel from one address.
         RATE_LIMIT_PER_MINUTE: '5000',
         RATE_LIMIT_AI_PER_MINUTE: '500',

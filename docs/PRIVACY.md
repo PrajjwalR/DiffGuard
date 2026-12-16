@@ -5,7 +5,8 @@ The user-facing privacy and security page is `apps/web/public/privacy.html`, ser
 source of truth; keep it in step with the implementation:
 
 - what is sent where (comparing, reviewing, investigating, GitHub loading),
-- the API key lifecycle (tab memory only, sent only with AI requests, never stored or logged),
+- the API key lifecycle (tab memory only, at most one key per provider for the ten supported
+  providers, only the active key sent and only with AI requests, never stored or logged),
 - accounts (Firebase Authentication: what Firebase keeps, the sign-in session in the browser,
   what the server learns from a token, account deletion),
 - what is kept (no user data on our server; request logs with client IPs; rate-limit counters
@@ -13,7 +14,8 @@ source of truth; keep it in step with the implementation:
 - the protections and the limitations.
 
 Claims on that page are covered by tests: `apps/api/src/byok.test.ts` (keys never in responses,
-errors, logs, or other requests), `apps/web/src/App.byok.test.tsx` (never in storage, cookies,
+errors, logs, or other requests, for all ten providers), `apps/api/src/vercel.test.ts` (no
+provider endpoint overrides on Vercel), `apps/web/src/byok/key-store.test.ts` (memory only), `apps/web/src/App.byok.test.tsx` (never in storage, cookies,
 URLs, or the page), `apps/api/src/hosting.test.ts` (no-store, headers),
 `apps/api/src/auth.test.ts` (tokens verified, never logged; the user ID only from the token),
 `apps/web/src/auth.test.tsx` (log out and deletion forget the AI key),

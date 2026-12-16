@@ -13,7 +13,7 @@
 .dialog {
   display: flex;
   flex-direction: column;
-  width: min(520px, 100%);
+  width: min(600px, 100%);
   max-height: calc(100dvh - 2 * var(--s-4));
   overflow: hidden;
   border: 1px solid var(--border-strong);
@@ -119,8 +119,11 @@
   font-size: var(--text-sm);
 }
 
-.input {
+.keyRow .input {
   flex: 1;
+}
+
+.mono {
   font-family: var(--font-mono);
 }
 
@@ -151,7 +154,12 @@
 .note {
   display: flex;
   gap: var(--s-1);
-  align-items: center;
+  align-items: flex-start;
+}
+
+.note svg {
+  flex: none;
+  margin-top: 3px;
 }
 
 .spin {
@@ -161,5 +169,160 @@
 @media (prefers-reduced-motion: reduce) {
   .spin {
     animation: none;
+  }
+}
+
+/* Provider picker (ADR-063): native radios styled as cards, two columns. */
+.providers {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.providerGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+
+.providerOption {
+  position: relative;
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  min-width: 0;
+  padding: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+
+.providerOption:hover {
+  background: var(--surface-3);
+}
+
+.providerOption[data-selected] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.providerOption:has(input:focus-visible) {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 1px;
+}
+
+.providerText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.providerName {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.providerTagline {
+  overflow: hidden;
+  font-size: var(--text-xs);
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.icon-md {
+  width: 30px;
+  height: 30px;
+  font-size: var(--text-xs);
+}
+
+.icon-sm {
+  width: 20px;
+  height: 20px;
+  font-size: 10px;
+}
+
+.providerOption[data-selected] .icon {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.currentHead {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.providerNote {
+  display: flex;
+  gap: var(--s-1);
+  align-items: flex-start;
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.providerNote svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkButton:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 1px;
+}
+
+@media (max-width: 420px) {
+  .providerGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .providerOption {
+    transition: none;
   }
 }

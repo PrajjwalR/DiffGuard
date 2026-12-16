@@ -3,10 +3,11 @@ import {
   REVIEW_LIMITS,
   reviewResultSchema,
 } from '@ai-code-reviewer/shared';
-import { ProviderError } from '@ai-code-reviewer/review-engine';
+import { ProviderError, ReviewError } from '@ai-code-reviewer/review-engine';
 import type { AiProvider, StructuredGenerationRequest } from '@ai-code-reviewer/review-engine';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
+import { toApiError } from './review.js';
 
 const ORIGINAL = 'function total(items) {\n  return items.reduce((s, i) => s + i.price, 0);\n}\n';
 const MODIFIED = 'function total(items) {\n  return items.reduce((s, i) => s + i.price);\n}\n';
@@ -134,6 +135,7 @@ describe('POST /api/review', () => {
     ['rate_limited', 429, 'RATE_LIMITED', true],
     ['unavailable', 503, 'PROVIDER_UNAVAILABLE', true],
     ['auth', 502, 'PROVIDER_AUTH_FAILED', false],
+    ['quota', 502, 'PROVIDER_QUOTA_EXCEEDED', false],
     ['refused', 422, 'MODEL_REFUSED', false],
     ['truncated', 502, 'OUTPUT_TRUNCATED', false],
   ] as const)(
@@ -262,5 +264,17 @@ describe('secrets in the changed code (ADR-054)', () => {
     const response = await review(confirmed, { ...body, acknowledgeSecretWarning: true });
     expect(response.statusCode).toBe(200);
     expect(confirmed.calls).toBe(1);
+  });
+});
+
+describe('toApiError with user keys (ADR-057, ADR-063)', () => {
+  it('tells the user an empty provider balance is theirs to fix, as 402', () => {
+    const error = toApiError(new ReviewError('PROVIDER_QUOTA_EXCEEDED', 'server wording'), 'user');
+    expect(error).toMatchObject({
+      statusCode: 402,
+      code: 'PROVIDER_QUOTA_EXCEEDED',
+      retryable: false,
+    });
+    expect((error as Error).message).toMatch(/no credit or quota left/);
   });
 });
