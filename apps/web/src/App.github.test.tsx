@@ -73,7 +73,10 @@ describe('GitHub pull requests (Phase 7)', () => {
     const panel = await screen.findByRole('region', { name: 'GitHub pull request' });
 
     await user.click(within(panel).getByText(/Private repository\? Add a read-only token/));
-    await user.type(within(panel).getByLabelText('Fine-grained personal access token'), TOKEN);
+    const tokenField = within(panel).getByLabelText('Fine-grained personal access token');
+    // A browser must not fill the site's saved password in here (it would go to GitHub).
+    expect(tokenField).toHaveAttribute('autocomplete', 'new-password');
+    await user.type(tokenField, TOKEN);
     await user.type(
       within(panel).getByLabelText('Pull request URL'),
       'https://github.com/shop/app/pull/7',

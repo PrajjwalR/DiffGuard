@@ -230,11 +230,16 @@ export function GitHubPanel({ onLoad, onLoadMany, onAddRelated, onClose }: GitHu
               id={tokenId}
               className={styles.input}
               type="password"
+              name="github-token"
               value={token}
               onChange={(event) => {
                 setToken(event.target.value);
               }}
-              autoComplete="off"
+              // Not "off": browsers ignore it on password fields and fill in the site password.
+              autoComplete="new-password"
+              data-1p-ignore
+              data-lpignore="true"
+              data-bwignore
               spellCheck={false}
             />
             <Button

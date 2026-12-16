@@ -26,6 +26,9 @@ interface GeminiModelList {
   }[];
 }
 
+/** Gemini models that answer `generateContent` but not with reviewable text (speech, images, live audio). */
+const GEMINI_NOT_TEXT = /(tts|image|embedding|live|native-audio|audio)/i;
+
 /** Model IDs the API would accept back in the `x-ai-model` header. */
 const isUsableId = (id: string) => id.length <= MODEL_ID_MAX_LENGTH && MODEL_ID_PATTERN.test(id);
 
@@ -69,7 +72,7 @@ async function listGeminiModels(config: AppConfig, apiKey: string, signal: Abort
     .filter((model) => model.supportedGenerationMethods?.includes('generateContent'))
     .flatMap((model) => {
       const id = model.name?.replace(/^models\//, '') ?? '';
-      return /^gemini-/i.test(id) && isUsableId(id)
+      return /^gemini-/i.test(id) && !GEMINI_NOT_TEXT.test(id) && isUsableId(id)
         ? [toModel(id, model.displayName, model.inputTokenLimit)]
         : [];
     })

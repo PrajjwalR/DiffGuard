@@ -92,6 +92,12 @@ type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 
 const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
 
+/**
+ * GitHub token prefixes (fine-grained `github_pat_`, classic and app tokens `gh?_`). Anything
+ * else, such as a password the browser autofilled, is never sent to GitHub.
+ */
+export const GITHUB_TOKEN_PATTERN = /^(github_pat_|gh[pousr]_)[A-Za-z0-9_]{10,}$/;
+
 export function createGitHubClient(options: { token?: string | null; fetch?: Fetch } = {}) {
   const doFetch: Fetch = options.fetch ?? ((input, init) => fetch(input, init));
   const token = options.token?.trim() || null;
@@ -102,6 +108,12 @@ export function createGitHubClient(options: { token?: string | null; fetch?: Fet
       Accept: accept,
       'X-GitHub-Api-Version': '2022-11-28',
     };
+    if (token && !GITHUB_TOKEN_PATTERN.test(token)) {
+      throw new GitHubError(
+        'invalid',
+        'That is not a GitHub token (they start with github_pat_ or ghp_). Remove it, or paste a read-only token.',
+      );
+    }
     if (token) headers.Authorization = `Bearer ${token}`;
     let response: Response;
     try {
